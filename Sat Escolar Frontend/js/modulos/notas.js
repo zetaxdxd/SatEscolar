@@ -1,4 +1,4 @@
-// Notas simples por bimestre, promedios y observaciones del docente — SAT Escolar
+// Notas simples 0–20 por bimestre, promedios y observaciones del docente — SAT Escolar
 
 let _nsCampos = [];
 
@@ -11,6 +11,8 @@ let _nsBimestreActual = null;
 let _nsPromediosPorBimestre = {};
 
 let _nsObsPorEstudiante = {};
+
+let _nsArchivoExcel = "";
 
 
 function _nsStorageKey(asignaturaId) { return `sat_ns_campos_${asignaturaId}`; }
@@ -27,14 +29,33 @@ function cargarCamposPersistidos(asignaturaId) {
 
 const VALOR_LETRA = { AD: 20, A: 16, B: 12, C: 6 };
 
-const LETRAS_NOTA = ["AD", "A", "B", "C"];
-
-
 function letraDesdeNota(nota) {
   if (nota >= 18) return "AD";
   if (nota >= 14) return "A";
   if (nota >= 11) return "B";
   return "C";
+}
+
+
+function notaDesdeValor(valor) {
+  if (valor === "" || valor === null || valor === undefined) return undefined;
+  if (typeof valor === "string") {
+    const letra = valor.trim().toUpperCase();
+    if (VALOR_LETRA[letra] !== undefined) return VALOR_LETRA[letra];
+  }
+  const n = Number(valor);
+  if (!Number.isFinite(n)) return undefined;
+  return Math.min(20, Math.max(0, n));
+}
+
+
+function notaDeElemento(el) {
+  return notaDesdeValor(el?.value);
+}
+
+
+function claseCuadritoNotaValor(nota) {
+  return nota === undefined ? "nota-cuadrito-vacio" : claseCuadritoNota(letraDesdeNota(nota));
 }
 
 
@@ -142,14 +163,14 @@ async function irPrimerBimestrePendiente(desdeIndice = 0) {
 
 
 function celdaCampoHTML(campo, i, nota) {
-  const letra = nota !== undefined && nota !== null ? letraDesdeNota(nota) : "";
+  const valor = notaDesdeValor(nota);
   return `
     <td data-campo="${i}">
-      <select class="nota-cuadrito ${letra ? claseCuadritoNota(letra) : "nota-cuadrito-vacio"}" data-campo="${i}" data-campo-nombre="${escaparHtml(campo.nombre)}"
-              onchange="cambiarLetraNota(this)">
-        <option value="" ${!letra ? "selected" : ""}>—</option>
-        ${LETRAS_NOTA.map(l => `<option value="${l}" ${letra === l ? "selected" : ""}>${l}</option>`).join("")}
-      </select>
+      <input type="number" min="0" max="20" step="0.1" inputmode="decimal"
+             class="nota-cuadrito ${claseCuadritoNotaValor(valor)}"
+             data-campo="${i}" data-campo-nombre="${escaparHtml(campo.nombre)}"
+             value="${valor !== undefined ? valor : ""}" placeholder="—"
+             onchange="cambiarLetraNota(this)" onfocus="this.select()">
     </td>`;
 }
 
@@ -243,10 +264,10 @@ async function quitarCampoNota(index) {
         const oldIdx = Number(td.getAttribute("data-campo"));
         const newIdx = oldIdx > index ? oldIdx - 1 : oldIdx;
         td.setAttribute("data-campo", String(newIdx));
-        const select = td.querySelector("select.nota-cuadrito");
-        if (select) {
-          select.setAttribute("data-campo", String(newIdx));
-          if (_nsCampos[newIdx]) select.setAttribute("data-campo-nombre", _nsCampos[newIdx].nombre);
+        const input = td.querySelector("input.nota-cuadrito, select.nota-cuadrito");
+        if (input) {
+          input.setAttribute("data-campo", String(newIdx));
+          if (_nsCampos[newIdx]) input.setAttribute("data-campo-nombre", _nsCampos[newIdx].nombre);
         }
       });
       actualizarPromedioFila(fila);
@@ -348,8 +369,8 @@ _nsEstudiantesActuales = estudiantes.map(e => ({
               style="width:100%; padding:6px 8px; border:1px solid #e5e7eb; border-radius:8px; font-size:11.5px; background:#f9fafb;">
           </td>
           <td class="ns-promedio-cell">
-            <span class="nota-cuadrito ${prom ? claseCuadritoNota(prom.letra) : "nota-cuadrito-vacio"} ns-promedio-cuadrito">${prom ? prom.letra : "–"}</span>
-            <small class="ns-promedio-numero">${prom ? prom.promedio.toFixed(1) : ""}</small>
+            <span class="nota-cuadrito ${prom ? claseCuadritoNota(prom.letra) : "nota-cuadrito-vacio"} ns-promedio-cuadrito" title="${prom ? `Equivalencia: ${prom.letra}` : ""}">${prom ? prom.promedio.toFixed(1) : "–"}</span>
+            <small class="ns-promedio-numero">${prom ? `(${prom.letra})` : ""}</small>
           </td>
         </tr>`;
     }).join("");
@@ -380,27 +401,30 @@ function actualizarResumenNotas() {
   let enC = 0, sinRegistrar = 0;
   filas.forEach(fila => {
     const valores = [...fila.querySelectorAll(".nota-cuadrito[data-campo]")]
-      .map(s => VALOR_LETRA[s.value]).filter(v => v !== undefined);
+      .map(notaDeElemento).filter(v => v !== undefined);
     if (!valores.length) { sinRegistrar++; return; }
-    if (letraDesdeNota(valores.reduce((a, b) => a + b, 0) / valores.length) === "C") enC++;
+    if (valores.reduce((a, b) => a + b, 0) / valores.length < 11) enC++;
   });
   el.innerHTML = `<strong>${escaparHtml(bimNombre)}</strong> · ${filas.length} estudiantes`
-    + (enC ? ` · <span style="color:#dc2626; font-weight:700;">${enC} en C — requieren atención</span>` : ` · <span style="color:#059669;">sin promedios en C</span>`)
+    + (enC ? ` · <span style="color:#dc2626; font-weight:700;">${enC} con promedio bajo (menos de 11) — requieren atención</span>` : ` · <span style="color:#059669;">sin promedios menores a 11</span>`)
     + (sinRegistrar ? ` · <span style="color:#ca8a04;">${sinRegistrar} sin registrar</span>` : "");
 }
 
 
-function cambiarLetraNota(select) {
-  const fila = select.closest("tr");
-  select.className = `nota-cuadrito ${select.value ? claseCuadritoNota(select.value) : "nota-cuadrito-vacio"}`;
+function cambiarLetraNota(input) {
+  const fila = input.closest("tr");
+  const nota = notaDeElemento(input);
+  if (nota !== undefined) input.value = String(nota);
+  input.className = `nota-cuadrito ${claseCuadritoNotaValor(nota)}`;
   actualizarPromedioFila(fila);
-  const nota = VALOR_LETRA[select.value];
   if (nota !== undefined && _nsBimestreActual) {
     const filaId = Number(fila.dataset.estudianteId);
     const valores = [...fila.querySelectorAll(".nota-cuadrito[data-campo]")]
-      .map(s => VALOR_LETRA[s.value]).filter(v => v !== undefined);
-    const promedio = valores.reduce((a, b) => a + b, 0) / valores.length;
-    _nsPromediosPorBimestre[filaId] = { promedio, letra: letraDesdeNota(promedio) };
+      .map(notaDeElemento).filter(v => v !== undefined);
+    if (valores.length) {
+      const promedio = valores.reduce((a, b) => a + b, 0) / valores.length;
+      _nsPromediosPorBimestre[filaId] = { promedio, letra: letraDesdeNota(promedio) };
+    }
   }
   actualizarResumenNotas();
 }
@@ -412,7 +436,7 @@ function actualizarPromedioFila(fila) {
   const numero = fila.querySelector(".ns-promedio-numero");
   if (!cuadrito) return;
   const valores = [...fila.querySelectorAll(".nota-cuadrito[data-campo]")]
-    .map(select => VALOR_LETRA[select.value])
+    .map(notaDeElemento)
     .filter(v => v !== undefined);
   if (valores.length === 0) {
     cuadrito.textContent = "–";
@@ -421,9 +445,10 @@ function actualizarPromedioFila(fila) {
   } else {
     const promedio = valores.reduce((a, b) => a + b, 0) / valores.length;
     const letra = letraDesdeNota(promedio);
-    cuadrito.textContent = letra;
+    cuadrito.textContent = promedio.toFixed(1);
+    cuadrito.title = `Equivalencia: ${letra}`;
     cuadrito.className = `nota-cuadrito ${claseCuadritoNota(letra)} ns-promedio-cuadrito`;
-    if (numero) numero.textContent = promedio.toFixed(1);
+    if (numero) numero.textContent = `(${letra})`;
   }
 }
 
@@ -438,9 +463,10 @@ async function guardarNotasSimples() {
   const observaciones = [];
   document.querySelectorAll("#tablaNotasSimples tr[data-estudiante-id]").forEach(fila => {
     const estudianteId = Number(fila.dataset.estudianteId);
-    fila.querySelectorAll(".nota-cuadrito[data-campo]").forEach(select => {
-      if (!select.value) return;
-      registros.push({ estudianteId, campo: select.dataset.campoNombre || "", nota: VALOR_LETRA[select.value] });
+    fila.querySelectorAll(".nota-cuadrito[data-campo]").forEach(input => {
+      const nota = notaDeElemento(input);
+      if (nota === undefined) return;
+      registros.push({ estudianteId, campo: input.dataset.campoNombre || "", nota });
     });
     const obsInput = fila.querySelector(".ns-obs");
     observaciones.push({ estudianteId, texto: (obsInput?.value || "").trim() });
@@ -451,10 +477,22 @@ async function guardarNotasSimples() {
   if (sinNombre) { alert("Ponle nombre a todos los campos antes de guardar."); return; }
 
   try {
-    const res = await apiFetch("/postgres/docentes/me/notas-simples", {
-      method: "PUT",
-      body: { asignaturaId, trimestreId, registros }
-    });
+    let res;
+    let extra = "";
+    if (_nsArchivoExcel) {
+      const seccionId = Number(document.getElementById("nsSeccion")?.value);
+      res = await apiFetch("/postgres/notas/cargar", {
+        method: "POST",
+        body: { seccionId, asignaturaId, trimestreId, registros, archivoNombre: _nsArchivoExcel }
+      });
+      if (res.alertas_rendimiento) extra = ` · ${res.alertas_rendimiento} alerta(s) de rendimiento generada(s)`;
+      _nsArchivoExcel = "";
+    } else {
+      res = await apiFetch("/postgres/docentes/me/notas-simples", {
+        method: "PUT",
+        body: { asignaturaId, trimestreId, registros }
+      });
+    }
     await apiFetch("/postgres/docentes/me/observaciones", {
       method: "PUT",
       body: { trimestreId, observaciones }
@@ -466,8 +504,8 @@ async function guardarNotasSimples() {
     _nsObsPorEstudiante = {};
     await cargarNotasSimples();
     (window.mostrarToastGlobal || alert)(hayPendiente
-      ? `Notas del ${bimNombre} guardadas (${res.total} registros). Pasaste al siguiente bimestre pendiente.`
-      : `Notas del ${bimNombre} guardadas (${res.total} registros). Todos los bimestres ya tienen notas.`, "ok");
+      ? `Notas del ${bimNombre} guardadas (${res.total} registros)${extra}. Pasaste al siguiente bimestre pendiente.`
+      : `Notas del ${bimNombre} guardadas (${res.total} registros)${extra}. Todos los bimestres ya tienen notas.`, "ok");
   } catch (e) { alert("Error al guardar notas: " + e.message); }
 }
 

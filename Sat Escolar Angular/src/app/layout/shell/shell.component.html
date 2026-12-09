@@ -1,0 +1,91 @@
+<div class="sat-shell" [class.sat-shell-dark]="darkTopbar()">
+  <aside class="sat-sidebar">
+    <button type="button" class="sat-sidebar-close" aria-label="Cerrar menú" (click)="closeSidebar()">
+      <svg viewBox="0 0 24 24"><line x1="6" y1="6" x2="18" y2="18"/><line x1="18" y1="6" x2="6" y2="18"/></svg>
+    </button>
+
+    <div class="sat-sidebar-brand">
+      <img src="assets/img/colegio/escudo-ofelia.png" alt="Escudo SAT">
+      <div>
+        <h1>SAT Escolar</h1>
+        <span>SISTEMA DE ALERTA TEMPRANA</span>
+      </div>
+    </div>
+
+    @if (user(); as currentUser) {
+      <div class="sat-user-card">
+        <div class="sat-avatar">
+          <svg viewBox="0 0 24 24"><path d="M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z"/></svg>
+        </div>
+        <div class="sat-user-info">
+          <small>Hola,</small>
+          <strong>{{ currentUser.fullName }}</strong>
+          <span class="sat-user-badge">{{ roleLabel() }}</span>
+        </div>
+      </div>
+    }
+
+    <div class="sat-menu-title">Panel</div>
+    <nav class="sat-sidebar-nav">
+      @for (item of menuItems(); track item.route) {
+        <a
+          [routerLink]="item.route"
+          [class.active]="isActive(item)"
+          (click)="closeSidebar()"
+        >
+          <span class="sat-nav-icon" [innerHTML]="item.safeIcon"></span>
+          <span>{{ item.label }}</span>
+        </a>
+      }
+    </nav>
+
+    <div class="sat-sidebar-logout">
+      <button type="button" class="sat-logout-btn" (click)="logout()">
+        <span class="sat-logout-icon">
+          <svg viewBox="0 0 24 24"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
+        </span>
+        Cerrar sesión
+      </button>
+    </div>
+  </aside>
+
+  <button type="button" class="sat-sidebar-toggle" aria-label="Abrir menú" (click)="toggleSidebar()">
+    <svg viewBox="0 0 24 24"><line x1="4" y1="7" x2="20" y2="7"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="17" x2="20" y2="17"/></svg>
+  </button>
+  <div class="sat-sidebar-backdrop" (click)="closeSidebar()"></div>
+
+  <div class="sat-shell-main">
+    <header class="sat-shell-topbar" [class.sat-topbar-dark]="darkTopbar()">
+      <div class="sat-shell-heading">
+        <h1>{{ title() }}</h1>
+        @if (subtitle()) {
+          <p>{{ subtitle() }}</p>
+        }
+      </div>
+      <div class="sat-topbar-actions">
+        @if (darkTopbar()) {
+          <nav class="sat-topbar-links">
+            @for (link of topbarLinks(); track link.label) {
+              @if (link.logout) {
+                <button type="button" (click)="logout()">{{ link.label }}</button>
+              } @else {
+                <a [routerLink]="link.route">{{ link.label }}</a>
+              }
+            }
+          </nav>
+        } @else {
+          <a class="sat-topbar-icon" routerLink="/app/notificaciones" title="Notificaciones" aria-label="Notificaciones">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg>
+          </a>
+        }
+      </div>
+    </header>
+
+    <div class="sat-shell-body">
+      <main class="sat-shell-content">
+        <router-outlet />
+      </main>
+      <app-context-panel />
+    </div>
+  </div>
+</div>

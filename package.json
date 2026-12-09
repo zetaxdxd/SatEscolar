@@ -6,6 +6,8 @@
     "dev": "bash scripts/dev.sh",
     "db:sync": "bash scripts/db-sync-cloud-to-local.sh",
     "db:backup": "bash scripts/backup.sh",
-    "db:demo": "npm --prefix \"Sat Escolar Backend\" run db:pg:demo"
+    "db:demo": "npm --prefix \"Sat Escolar Backend\" run db:pg:demo",
+    "angular:dev": "npm --prefix \"Sat Escolar Angular\" start",
+    "angular:build": "npm --prefix \"Sat Escolar Angular\" run build"
   }
 }

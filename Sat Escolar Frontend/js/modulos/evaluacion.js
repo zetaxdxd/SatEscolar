@@ -49,6 +49,7 @@ async function inicializarPanelDocente() {
   }
   mostrarSeccionDocente("doc-salones");
   await cargarPanelDocente();
+  irSeccionDestinoDocente();
 }
 
 
@@ -935,7 +936,7 @@ async function abrirNotasCurso(seccionId, asignaturaId) {
   if (card) card.scrollIntoView({ behavior: "smooth", block: "start" });
 }
 
-// ── NOTAS SIMPLES (campos con nombre + nota visual AD/A/B/C) ─────────────────
+// ── NOTAS SIMPLES (campos con nombre + nota 0–20) ───────────────────────────
 
 
 async function seleccionarSeccionDocente(nivel, grado, seccion) {
@@ -1044,6 +1045,31 @@ function mostrarSeccionDocente(idSeccion) {
   }
   if (idSeccion === "doc-tutoria") cargarSeccionesTutor();
   if (idSeccion === "doc-asistencias" && typeof initRegistroAsistencias === "function") initRegistroAsistencias();
+}
+
+
+let _destinoDocenteTimer = null;
+
+function irSeccionDestinoDocente() {
+  const params = new URLSearchParams(location.search);
+  if (params.get("incidencia") === "1") {
+    clearTimeout(_destinoDocenteTimer);
+    _destinoDocenteTimer = setTimeout(() => {
+      if (typeof abrirModalIncidencia === "function") abrirModalIncidencia();
+    }, 350);
+    return;
+  }
+  let hash = String(location.hash || "").replace("#", "");
+  if (hash === "doc-notas") {
+    clearTimeout(_destinoDocenteTimer);
+    _destinoDocenteTimer = setTimeout(() => {
+      if (typeof abrirModuloNotasDocente === "function") abrirModuloNotasDocente();
+    }, 150);
+    return;
+  }
+  if (hash === "doc-tutoria" && !getUser().esTutor) hash = "";
+  const permitidas = new Set(["doc-salones", "doc-cuestionarios", "doc-evidencias", "doc-tutoria", "doc-asistencias"]);
+  if (permitidas.has(hash)) mostrarSeccionDocente(hash);
 }
 
 

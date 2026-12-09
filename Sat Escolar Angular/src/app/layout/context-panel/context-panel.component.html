@@ -1,0 +1,81 @@
+<aside class="sat-context-panel">
+  <div class="sat-side-card">
+    <h3>Sesión de hoy</h3>
+    @if (loadingSesiones()) {
+      <div class="sat-side-empty">Cargando...</div>
+    } @else if (!sesiones().length) {
+      <div class="sat-side-empty">Hoy no hay sesiones programadas.</div>
+    } @else {
+      <div class="sat-side-list">
+        @for (sesion of sesionesVisibles(); track $index) {
+          <div class="sat-side-session">
+            <strong>{{ nombreSesion(sesion) }}</strong>
+            <span>Tutor: {{ tutorSesion(sesion) }} · {{ sesion.total_estudiantes || 0 }} estudiante(s)</span>
+          </div>
+        }
+      </div>
+      @if (sesiones().length > 5) {
+        <button type="button" class="sat-side-more" (click)="toggleSesiones()" [attr.aria-expanded]="showAllSesiones()">
+          <span>{{ showAllSesiones() ? 'Ver menos' : 'Ver más' }}</span>
+          <svg [class.up]="showAllSesiones()" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
+        </button>
+      }
+    }
+  </div>
+
+  <div class="sat-side-card">
+    <h3>Alertas pendientes</h3>
+    @if (!canSeeAlerts()) {
+      <div class="sat-side-empty">Disponible para Dirección y Psicología.</div>
+    } @else if (loadingAlertas()) {
+      <div class="sat-side-empty">Cargando...</div>
+    } @else if (!alertas().length) {
+      <div class="sat-side-empty">Sin alertas registradas.</div>
+    } @else {
+      <div class="sat-side-list">
+        @for (alerta of alertasVisibles(); track $index) {
+          <div class="sat-side-item" [class.alto]="esAlto(alerta)" [class.medio]="!esAlto(alerta)">
+            <div class="sat-side-item-icon">!</div>
+            <div class="sat-side-item-text">
+              <strong>{{ nombreAlerta(alerta) }}</strong>
+              <span>{{ motivoAlerta(alerta) }}</span>
+            </div>
+          </div>
+        }
+      </div>
+      @if (alertas().length > 5) {
+        <button type="button" class="sat-side-more" (click)="toggleAlertas()" [attr.aria-expanded]="showAllAlertas()">
+          <span>{{ showAllAlertas() ? 'Ver menos' : 'Ver más' }}</span>
+          <svg [class.up]="showAllAlertas()" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
+        </button>
+      }
+    }
+  </div>
+
+  <div class="sat-side-card">
+    <h3>Comunicados</h3>
+    @if (loadingNotificaciones()) {
+      <div class="sat-side-empty">Cargando...</div>
+    } @else if (!notificaciones().length) {
+      <div class="sat-side-empty">No se encontraron anuncios.</div>
+    } @else {
+      <div class="sat-side-list">
+        @for (notificacion of notificacionesVisibles(); track $index) {
+          <div class="sat-side-item comunicado" [class.nuevo]="!notificacion.leida">
+            <div class="sat-side-item-icon">{{ notificacion.leida ? '✉' : '●' }}</div>
+            <div class="sat-side-item-text">
+              <strong>{{ notificacion.titulo || 'Notificación' }}</strong>
+              <span>{{ notificacion.mensaje || '' }}</span>
+            </div>
+          </div>
+        }
+      </div>
+      @if (notificaciones().length > 5) {
+        <button type="button" class="sat-side-more" (click)="toggleNotificaciones()" [attr.aria-expanded]="showAllNotificaciones()">
+          <span>{{ showAllNotificaciones() ? 'Ver menos' : 'Ver más' }}</span>
+          <svg [class.up]="showAllNotificaciones()" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
+        </button>
+      }
+    }
+  </div>
+</aside>

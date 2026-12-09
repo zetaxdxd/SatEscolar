@@ -90,8 +90,8 @@ async function seed() {
     // Crear secciones de prueba
     await client.query(`
       INSERT INTO secciones (nivel, grado, letra) VALUES 
-        ('Primaria', '1ro', 'A'),
-        ('Primaria', '2do', 'B'),
+        ('Secundaria', '1ro', 'A'),
+        ('Secundaria', '2do', 'B'),
         ('Secundaria', '3ro', 'A'),
         ('Secundaria', '4to', 'B'),
         ('Secundaria', '5to', 'A')

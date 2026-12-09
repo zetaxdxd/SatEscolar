@@ -1,0 +1,140 @@
+import { Component, OnInit, computed, inject, signal } from '@angular/core';
+import { ApiService } from '../../core/api.service';
+import { AuthService } from '../../core/auth.service';
+
+interface Sesion {
+  nombre?: string;
+  nivel?: string;
+  grado?: string;
+  letra?: string;
+  tutor_nombres?: string;
+  tutor_apellidos?: string;
+  total_estudiantes?: number;
+}
+
+interface Alerta {
+  nivel_riesgo?: string;
+  nivel?: string;
+  descripcion?: string;
+  mensaje?: string;
+  categoria_protocolo?: string;
+  motivos?: string | string[];
+  tipo?: string;
+  nombres?: string;
+  apellidos?: string;
+  estudiante_nombre?: string;
+}
+
+interface Notificacion {
+  titulo?: string;
+  mensaje?: string;
+  leida?: boolean;
+}
+
+@Component({
+  selector: 'app-context-panel',
+  templateUrl: './context-panel.component.html',
+  styleUrl: './context-panel.component.css',
+})
+export class ContextPanelComponent implements OnInit {
+  private readonly api = inject(ApiService);
+  private readonly auth = inject(AuthService);
+
+  readonly canSeeAlerts = computed(() => {
+    const role = this.auth.role();
+    return role === 'director' || role === 'psicologo';
+  });
+
+  readonly sesiones = signal<Sesion[]>([]);
+  readonly alertas = signal<Alerta[]>([]);
+  readonly notificaciones = signal<Notificacion[]>([]);
+  readonly loadingSesiones = signal(true);
+  readonly loadingAlertas = signal(true);
+  readonly loadingNotificaciones = signal(true);
+  readonly showAllSesiones = signal(false);
+  readonly showAllAlertas = signal(false);
+  readonly showAllNotificaciones = signal(false);
+
+  readonly sesionesVisibles = computed(() => this.limit(this.sesiones(), this.showAllSesiones()));
+  readonly alertasVisibles = computed(() => this.limit(this.alertas(), this.showAllAlertas()));
+  readonly notificacionesVisibles = computed(() =>
+    this.limit(this.notificaciones(), this.showAllNotificaciones()),
+  );
+
+  async ngOnInit(): Promise<void> {
+    const alertasRequest = this.canSeeAlerts()
+      ? this.api.get<{ alertas?: Alerta[] }>('/postgres/alertas?estado=pendiente&limit=100').catch(() => null)
+      : Promise.resolve(null);
+    const [sesiones, alertas, notificaciones] = await Promise.all([
+      this.api.get<{ sesiones?: Sesion[] }>('/postgres/psicologia/sesiones-hoy').catch(() => null),
+      alertasRequest,
+      this.api.get<Notificacion[]>('/postgres/notificaciones?limite=100&nivel=Secundaria').catch(() => null),
+    ]);
+
+    this.sesiones.set((sesiones?.sesiones ?? []).filter((item) => this.esSecundaria(item)));
+    this.alertas.set((alertas?.alertas ?? []).filter((item) => this.esSecundaria(item)));
+    this.notificaciones.set(Array.isArray(notificaciones) ? notificaciones : []);
+    this.loadingSesiones.set(false);
+    this.loadingAlertas.set(false);
+    this.loadingNotificaciones.set(false);
+  }
+
+  toggleSesiones(): void {
+    this.showAllSesiones.update((value) => !value);
+  }
+
+  toggleAlertas(): void {
+    this.showAllAlertas.update((value) => !value);
+  }
+
+  toggleNotificaciones(): void {
+    this.showAllNotificaciones.update((value) => !value);
+  }
+
+  nombreSesion(sesion: Sesion): string {
+    return sesion.nombre || `${sesion.grado ?? ''} ${sesion.letra ?? ''}`.trim() || 'Sección';
+  }
+
+  tutorSesion(sesion: Sesion): string {
+    return `${sesion.tutor_nombres ?? ''} ${sesion.tutor_apellidos ?? ''}`.trim();
+  }
+
+  nombreAlerta(alerta: Alerta): string {
+    return (
+      `${alerta.nombres ?? ''} ${alerta.apellidos ?? ''}`.trim() ||
+      alerta.estudiante_nombre ||
+      'Estudiante'
+    );
+  }
+
+  motivoAlerta(alerta: Alerta): string {
+    const motivos = this.parseMotivos(alerta.motivos);
+    if (motivos.length) {
+      return `${alerta.tipo ? `${alerta.tipo}: ` : ''}${motivos[0]}`;
+    }
+    return alerta.descripcion || alerta.mensaje || alerta.categoria_protocolo || 'Alerta registrada';
+  }
+
+  esAlto(alerta: Alerta): boolean {
+    return String(alerta.nivel_riesgo || alerta.nivel || 'Medio').includes('Alto');
+  }
+
+  private esSecundaria(item: { nivel?: string }): boolean {
+    return item.nivel?.trim().toLowerCase() === 'secundaria';
+  }
+
+  private limit<T>(items: T[], showAll: boolean): T[] {
+    return showAll ? items : items.slice(0, 5);
+  }
+
+  private parseMotivos(value: Alerta['motivos']): string[] {
+    if (Array.isArray(value)) return value.map(String);
+    if (!value) return [];
+    try {
+      const parsed = JSON.parse(value) as unknown;
+      return Array.isArray(parsed) ? parsed.map(String) : [];
+    } catch {
+      return [];
+    }
+  }
+}

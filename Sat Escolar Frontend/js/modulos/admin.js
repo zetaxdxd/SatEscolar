@@ -19,7 +19,7 @@ function mostrarSeccionDirector(idSeccion) {
 
   document.querySelectorAll(".sidebar-nav a").forEach(a => a.classList.remove("active"));
   const navItems = document.querySelectorAll(".sidebar-nav a");
-  const map = { "dir-inicio": 0, "dir-docentes": 1, "dir-psicologos": 2, "dir-estudiantes": 3 };
+  const map = { "dir-inicio": 0, "dir-docentes": 1, "dir-psicologos": 2, "dir-estudiantes": 3, "dir-auditoria": 8 };
   if (map[idSeccion] !== undefined && navItems[map[idSeccion]]) {
     navItems[map[idSeccion]].classList.add("active");
   }
@@ -33,6 +33,25 @@ function mostrarSeccionDirector(idSeccion) {
   if (idSeccion === "dir-docentes") {
     cargarDiasTutoria();
   }
+}
+
+function abrirDestinoDirector() {
+  const params = new URLSearchParams(location.search);
+  const hash = String(location.hash || "").replace("#", "");
+  if (params.get("incidencia") === "1") {
+    mostrarSeccionDirector("dir-inicio");
+    setTimeout(() => {
+      if (typeof abrirModalIncidencia === "function") abrirModalIncidencia();
+    }, 350);
+    return;
+  }
+  if (hash === "dir-auditoria") {
+    mostrarSeccionDirector(hash);
+    cargarAuditoria();
+    return;
+  }
+  const permitidas = new Set(["dir-inicio", "dir-docentes", "dir-psicologos", "dir-estudiantes"]);
+  mostrarSeccionDirector(permitidas.has(hash) ? hash : "dir-inicio");
 }
 
 async function cargarDiasTutoria() {
@@ -152,7 +171,7 @@ async function crearDocenteAdmin() {
 
   const secciones = [];
   for (const curso of _cursosDocenteAdmin) {
-    const nivel = ["1ro", "2do"].includes(curso.grado) ? "Primaria" : "Secundaria";
+    const nivel = "Secundaria";
     let seccion = _seccionesCache.find(s => s.nivel === nivel && s.grado === curso.grado && s.letra === curso.letra);
     if (!seccion) {
       try {
@@ -394,7 +413,7 @@ async function solicitarCodigoDocente() {
     // Prepara secciones (crea las que no existan) para incluir en pending
     const secciones = [];
     for (const curso of _cursosDocenteAdmin) {
-      const nivel = ["1ro","2do"].includes(curso.grado) ? "Primaria" : "Secundaria";
+      const nivel = "Secundaria";
       let seccion = _seccionesCache.find(s => s.nivel===nivel && s.grado===curso.grado && s.letra===curso.letra);
       if (!seccion) {
         try { seccion = await apiFetch("/postgres/secciones", { method:"POST", body:{nivel, grado:curso.grado, letra:curso.letra}}); _seccionesCache.push(seccion); } catch(e){ msg.textContent="Error creando sección: "+e.message; return; }
@@ -690,7 +709,7 @@ async function registrarTodosDocentesExcel(){
       // crear secciones si no existen (reusa _seccionesCache)
       const secciones=[];
       for(const curso of d.cursos){
-        const nivel = ["1ro","2do"].includes(curso.grado) ? "Primaria" : "Secundaria";
+        const nivel = "Secundaria";
         let seccion = _seccionesCache.find(s=>s.nivel===nivel && s.grado===curso.grado && s.letra===curso.letra);
         if(!seccion){
           try{

@@ -13,22 +13,22 @@ const HASH_DIR = bcrypt.hashSync("Ofelia2026*", 10);
 const HASH_PSI = bcrypt.hashSync("Eruizfa14", 10);
 
 const SECCIONES = [
-  { nivel: "Primaria", grado: "1ro", letra: "A" },
-  { nivel: "Primaria", grado: "1ro", letra: "B" },
-  { nivel: "Primaria", grado: "1ro", letra: "C" },
-  { nivel: "Primaria", grado: "1ro", letra: "D" },
-  { nivel: "Primaria", grado: "2do", letra: "A" },
-  { nivel: "Primaria", grado: "2do", letra: "B" },
-  { nivel: "Primaria", grado: "2do", letra: "C" },
-  { nivel: "Primaria", grado: "2do", letra: "D" },
-  { nivel: "Primaria", grado: "3ro", letra: "A" },
-  { nivel: "Primaria", grado: "3ro", letra: "B" },
-  { nivel: "Primaria", grado: "3ro", letra: "C" },
-  { nivel: "Primaria", grado: "4to", letra: "A" },
-  { nivel: "Primaria", grado: "4to", letra: "B" },
-  { nivel: "Primaria", grado: "4to", letra: "C" },
-  { nivel: "Primaria", grado: "5to", letra: "A" },
-  { nivel: "Primaria", grado: "5to", letra: "B" },
+  { nivel: "Secundaria", grado: "1ro", letra: "A" },
+  { nivel: "Secundaria", grado: "1ro", letra: "B" },
+  { nivel: "Secundaria", grado: "1ro", letra: "C" },
+  { nivel: "Secundaria", grado: "1ro", letra: "D" },
+  { nivel: "Secundaria", grado: "2do", letra: "A" },
+  { nivel: "Secundaria", grado: "2do", letra: "B" },
+  { nivel: "Secundaria", grado: "2do", letra: "C" },
+  { nivel: "Secundaria", grado: "2do", letra: "D" },
+  { nivel: "Secundaria", grado: "3ro", letra: "A" },
+  { nivel: "Secundaria", grado: "3ro", letra: "B" },
+  { nivel: "Secundaria", grado: "3ro", letra: "C" },
+  { nivel: "Secundaria", grado: "4to", letra: "A" },
+  { nivel: "Secundaria", grado: "4to", letra: "B" },
+  { nivel: "Secundaria", grado: "4to", letra: "C" },
+  { nivel: "Secundaria", grado: "5to", letra: "A" },
+  { nivel: "Secundaria", grado: "5to", letra: "B" },
 ];
 
 const TUTORES = [
@@ -197,11 +197,11 @@ async function seedComplete() {
     // 8. Formularios
     console.log("\n8 Creando formularios...");
     const formularios = [
-      { titulo: "GAD-7 - Ansiedad", descripcion: "Test de ansiedad generalizada (MINSA)", nivel: "Primaria", seccion: null, es_validado: true, codigo_minsa: "GAD-7", activo: true },
-      { titulo: "PHQ-9 - Depression", descripcion: "Test de depresion (MINSA)", nivel: "Primaria", seccion: null, es_validado: true, codigo_minsa: "PHQ-9", activo: true },
-      { titulo: "Ficha Socioeducativa", descripcion: "Ficha diagnostica socioeducativa completa", nivel: "Primaria", seccion: null, es_validado: false, codigo_minsa: null, activo: true },
-      { titulo: "Escala de Autoestima", descripcion: "Evaluacion de autoestima escolar", nivel: "Primaria", seccion: null, es_validado: false, codigo_minsa: null, activo: true },
-      { titulo: "Clima Escolar", descripcion: "Percepcion del clima escolar", nivel: "Primaria", seccion: null, es_validado: false, codigo_minsa: null, activo: true },
+      { titulo: "GAD-7 - Ansiedad", descripcion: "Test de ansiedad generalizada (MINSA)", nivel: "Secundaria", seccion: null, es_validado: true, codigo_minsa: "GAD-7", activo: true },
+      { titulo: "PHQ-9 - Depression", descripcion: "Test de depresion (MINSA)", nivel: "Secundaria", seccion: null, es_validado: true, codigo_minsa: "PHQ-9", activo: true },
+      { titulo: "Ficha Socioeducativa", descripcion: "Ficha diagnostica socioeducativa completa", nivel: "Secundaria", seccion: null, es_validado: false, codigo_minsa: null, activo: true },
+      { titulo: "Escala de Autoestima", descripcion: "Evaluacion de autoestima escolar", nivel: "Secundaria", seccion: null, es_validado: false, codigo_minsa: null, activo: true },
+      { titulo: "Clima Escolar", descripcion: "Percepcion del clima escolar", nivel: "Secundaria", seccion: null, es_validado: false, codigo_minsa: null, activo: true },
     ];
     const formIds = [];
     for (const f of formularios) {

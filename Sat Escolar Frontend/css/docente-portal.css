@@ -1208,7 +1208,7 @@ body.dark-mode .teacher-course-card h3 {
   color: #1d4ed8;
 }
 
-/* ── Cuadritos visuales de nota (AD/A/B/C) ─────────────────────────────────── */
+/* ── Cuadritos visuales de nota 0–20 (color según nivel de logro) ──────────── */
 .nota-cuadrito {
   display: inline-flex;
   align-items: center;

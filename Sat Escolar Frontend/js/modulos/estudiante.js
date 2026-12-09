@@ -121,6 +121,25 @@ async function inicializarPanelEstudiante() {
   await cargarFormularioEstudiante();
 }
 
+function irSeccionDestinoEstudiante() {
+  const params = new URLSearchParams(location.search);
+  if (params.get("ficha") === "1") {
+    setTimeout(() => {
+      if (typeof abrirMiFicha === "function") abrirMiFicha();
+    }, 350);
+    return;
+  }
+  if (params.get("reporte") === "1") {
+    setTimeout(() => {
+      if (typeof abrirModalReporteAnonimo === "function") abrirModalReporteAnonimo();
+    }, 350);
+    return;
+  }
+  const hash = String(location.hash || "").replace("#", "");
+  const permitidas = new Set(["est-inicio", "est-cuestionarios", "est-chat", "est-perfil"]);
+  if (permitidas.has(hash)) mostrarSeccionEstudiante(hash);
+}
+
 async function verificarPerfilObligatorio(){
   try{
     const data = await apiFetch("/postgres/ficha-diagnostica");

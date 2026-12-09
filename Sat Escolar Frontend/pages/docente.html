@@ -7,10 +7,12 @@
   <link rel="stylesheet" href="../css/theme-school.css">
   <link rel="stylesheet" href="../css/style.css">
   <link rel="stylesheet" href="../css/docente-portal.css?v=fullwidth-20260913">
+  <link rel="stylesheet" href="../css/embed.css">
+  <script>if (new URLSearchParams(location.search).get('embed') === '1' || window.self !== window.top) document.documentElement.classList.add('sat-embed');</script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 </head>
 
-<body class="teacher-v2-body" onload="validarAcceso('docente'); cargarTema(); inicializarPanelDocente();">
+<body class="teacher-v2-body" onload="validarAcceso('docente'); cargarTema(); inicializarPanelDocente(); irSeccionDestinoDocente();">
   <button class="sidebar-toggle" aria-label="Menú" onclick="document.body.classList.toggle('sidebar-open')">
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
   </button>
@@ -64,6 +66,10 @@
         <a href="#" onclick="abrirModalIncidencia()">
           <div class="sidebar-icon-box"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="16"/><line x1="8" y1="12" x2="16" y2="12"/></svg></div>
           <span>Incidencia</span>
+        </a>
+        <a href="notificaciones.html">
+          <div class="sidebar-icon-box"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg></div>
+          <span>Notificaciones</span>
         </a>
       </nav>
             <div class="logout">
@@ -225,7 +231,7 @@
           <header>
             <div>
               <h3>Mis notas por campos</h3>
-              <p>Agrega tus campos de evaluación (nombre y nota). Los promedios se calculan por bimestre.</p>
+              <p>Agrega tus campos de evaluación (nombre y nota 0–20). Los promedios se calculan por bimestre.</p>
             </div>
           </header>
           <div class="teacher-v2-filters" style="display:flex; gap:12px; flex-wrap:wrap; margin-bottom:14px;">
@@ -244,9 +250,10 @@
             <div class="form-group" style="align-self:end;">
               <button type="button" class="teacher-v2-small-btn" onclick="agregarCampoNota()">＋ Agregar campo</button>
             </div>
-            <div class="form-group" style="align-self:end;">
+            <div class="form-group" style="align-self:end; display:flex; gap:6px; flex-wrap:wrap;">
               <input type="file" id="excelNotasInput" accept=".xlsx,.xls,.csv" class="oculto" onchange="procesarExcelNotas(event)">
               <button type="button" class="teacher-v2-small-btn" onclick="subirExcelNotas()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width:13px;height:13px;vertical-align:-2px;margin-right:3px;"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>Subir Excel de notas</button>
+              <button type="button" class="teacher-v2-small-btn" onclick="descargarPlantillaNotas()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width:13px;height:13px;vertical-align:-2px;margin-right:3px;"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>Plantilla</button>
             </div>
           </div>
           <p id="msgExcelNotas" class="msg-err" style="font-size:13px; margin:0 0 8px;"></p>
@@ -260,7 +267,7 @@
               </tbody>
             </table>
           </div>
-          <p class="teacher-v2-muted" id="nsPromedioAyuda">Cada campo se evalúa con una letra (AD, A, B o C). El promedio del bimestre se calcula solo y no se puede editar. Las observaciones alimentan la evaluación de riesgo del estudiante.</p>
+          <p class="teacher-v2-muted" id="nsPromedioAyuda">Cada campo se evalúa de 0 a 20. El promedio del bimestre se calcula solo y no se puede editar. Las observaciones alimentan la evaluación de riesgo del estudiante.</p>
           <div style="display:flex; gap:8px; margin-top:12px; flex-wrap:wrap;">
             <button class="teacher-v2-small-btn teacher-v2-save-inline" onclick="guardarNotasSimples()">Guardar notas</button>
             <button class="teacher-v2-small-btn" style="background:#fef2f2; color:#dc2626; border:1px solid #fecaca;" onclick="solicitarEliminarNotas()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width:13px;height:13px;vertical-align:-2px;margin-right:3px;"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>Eliminar notas de este bimestre</button>
@@ -411,15 +418,17 @@
               <button class="teacher-v2-small-btn oculto" onclick="registrarEstudianteTutor()" type="button" id="btnCrearEstDirecto">Crear sin verificar (dev)</button>
             </div>
 
-            <div style="margin-top:22px; border-top:1px solid #e2e8f0; padding-top:16px;">
-              <h3 style="margin:0 0 4px;">Subir lista de estudiantes desde Excel</h3>
-              <p class="teacher-v2-muted" style="margin:0 0 10px;">Tu Excel debe tener columnas de nombres, apellidos (o "estudiante"), correo y contraseña. Se cargan todos de una vez y puedes corregir cada fila antes de registrar.</p>
-              <input type="file" id="excelEstudiantesInput" accept=".xlsx,.xls,.csv" class="oculto" onchange="procesarExcelEstudiantes(event)">
-              <button type="button" class="teacher-v2-small-btn" onclick="subirExcelEstudiantes()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width:13px;height:13px;vertical-align:-2px;margin-right:3px;"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>Subir Excel de estudiantes</button>
-              <button type="button" class="teacher-v2-small-btn" onclick="descargarPlantillaEstudiantes()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width:13px;height:13px;vertical-align:-2px;margin-right:3px;"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>Ver plantilla ejemplo</button>
-              <div id="vistaPreviaExcelEstudiantes"></div>
-              <button type="button" id="btnRegistrarTodosExcel" class="teacher-v2-small-btn teacher-v2-save-inline oculto" onclick="registrarTodosEstudiantesExcel()">Registrar todos (0)</button>
-            </div>
+            <details class="import-collapse" style="margin-top:22px;">
+              <summary>Importar estudiantes desde Excel</summary>
+              <div class="import-collapse-body">
+                <p class="teacher-v2-muted" style="margin:0 0 10px;">Tu Excel debe tener columnas de nombres, apellidos (o "estudiante"), correo y contraseña. Se cargan todos de una vez y puedes corregir cada fila antes de registrar.</p>
+                <input type="file" id="excelEstudiantesInput" accept=".xlsx,.xls,.csv" class="oculto" onchange="procesarExcelEstudiantes(event)">
+                <button type="button" class="teacher-v2-small-btn" onclick="subirExcelEstudiantes()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width:13px;height:13px;vertical-align:-2px;margin-right:3px;"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>Subir Excel de estudiantes</button>
+                <button type="button" class="teacher-v2-small-btn" onclick="descargarPlantillaEstudiantes()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width:13px;height:13px;vertical-align:-2px;margin-right:3px;"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>Ver plantilla ejemplo</button>
+                <div id="vistaPreviaExcelEstudiantes"></div>
+                <button type="button" id="btnRegistrarTodosExcel" class="teacher-v2-small-btn teacher-v2-save-inline oculto" onclick="registrarTodosEstudiantesExcel()">Registrar todos (0)</button>
+              </div>
+            </details>
 
             <div style="margin-top:22px;">
               <h3 style="margin:0 0 4px;">Estudiantes de este salón</h3>

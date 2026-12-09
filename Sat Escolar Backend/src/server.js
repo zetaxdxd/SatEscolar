@@ -2,6 +2,7 @@ const app  = require("./app");
 const fs   = require("fs");
 const path = require("path");
 const { query, closePool } = require("./config/postgres");
+const { run: runDelta2026 } = require("./db/migrateDelta2026");
 
 const PORT = process.env.PORT || 3000;
 
@@ -243,6 +244,12 @@ async function initDatabase() {
     } catch (error) {
       console.error(`⚠️ Migración ${nombre}:`, error.message);
     }
+  }
+  // Migración del backlog 2026 (idempotente)
+  try {
+    await runDelta2026();
+  } catch (error) {
+    console.error("⚠️ Migración delta 2026:", error.message);
   }
   // Limpiar predicciones antiguas (>30 días) al arrancar
   try {

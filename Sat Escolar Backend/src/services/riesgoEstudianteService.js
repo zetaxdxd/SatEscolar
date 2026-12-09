@@ -1,4 +1,5 @@
 const { query } = require("../config/postgres");
+const notificacionService = require("./notificacionService");
 
 function redondear(valor, decimales = 2) {
   if (valor === null || valor === undefined || !Number.isFinite(Number(valor))) return null;
@@ -775,7 +776,7 @@ async function calcularIndicadorEstudiante(estudianteId, { periodoId = null, gua
   const [estudianteResult, configuracionResult, periodo] = await Promise.all([
     query(
       `SELECT e.id, e.nombres, e.apellidos, e.correo, e.seccion_id,
-              s.nivel, s.grado, s.letra, s.nombre AS seccion
+              s.nivel, s.grado, s.letra, s.nombre AS seccion, s.colegio_id
        FROM estudiantes e
        JOIN secciones s ON s.id = e.seccion_id
        WHERE e.id = $1 AND e.activo = TRUE`,
@@ -1061,6 +1062,13 @@ async function calcularIndicadorEstudiante(estudianteId, { periodoId = null, gua
             `,
             [estudianteId, evaluacionId, semaforo.tipo, semaforo.nivel, semaforo.motivo]
           );
+          await notificacionService.notificarRoles({
+            colegioId: Number(estudiante.colegio_id || 1),
+            roles: ["psicologo"],
+            tipo: "alerta_riesgo",
+            titulo: `Alerta de riesgo ${semaforo.nivel.toLowerCase()}`,
+            mensaje: `${estudiante.nombres} ${estudiante.apellidos} (${estudiante.seccion}) presenta ${semaforo.tipo.toLowerCase()}. Revisar el panel de riesgo.`
+          }).catch(() => {});
         } else {
           // Refresca el mensaje con la última evaluación (lenguaje simple y datos actuales)
           await query(

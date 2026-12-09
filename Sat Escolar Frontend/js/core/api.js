@@ -93,7 +93,15 @@ async function iniciarSesion() {
       seccion: data.seccion,
       correo: data.correo || data.email,
       email: data.email || data.correo,
-      esTutor: data.esTutor
+      esTutor: data.esTutor,
+      colegioId: data.colegioId || 1,
+      colegioSlug: data.colegioSlug || null,
+      colegioNombre: data.colegioNombre || null,
+      esAdministradorSistema: Boolean(data.esAdministradorSistema),
+      puedeGestionarCasos: Boolean(data.puedeGestionarCasos),
+      puedeVerReportes: Boolean(data.puedeVerReportes),
+      esResponsableToe: Boolean(data.esResponsableToe),
+      psychologistId: data.psychologistId || null
     }));
 
     const destinos = { docente: "pages/docente.html", psicologo: "pages/psicologa.html", estudiante: "pages/estudiante.html", director: "pages/director.html" };
@@ -120,6 +128,7 @@ function validarAcceso(rolPermitido) {
 function cerrarSesion() {
   localStorage.removeItem("sat_token");
   localStorage.removeItem("sat_user");
+  try { sessionStorage.removeItem("sat_sidebar_scroll"); } catch (_) {}
   window.location.href = "../index.html";
 }
 

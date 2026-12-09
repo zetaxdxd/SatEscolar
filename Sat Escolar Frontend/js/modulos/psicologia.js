@@ -15,14 +15,17 @@ let _historial30Abierto = false;
 let _alertasCache = [];
 let _alertas15Abierto = false;
 let _alertas30Abierto = false;
+let _alertasHoyVisibles = 5;
+let _alertas15Visibles = 5;
+let _alertas30Visibles = 5;
 
-const GRADOS_SECUNDARIA = ["3ro", "4to", "5to"];
+const GRADOS_SECUNDARIA = ["1ro", "2do", "3ro", "4to", "5to"];
 const GRADO_COLORS = {
   "1ro": "#2563eb", "2do": "#7c3aed", "3ro": "#059669",
   "4to": "#d97706", "5to": "#dc2626", "6to": "#0891b2"
 };
 const GRADO_NIVEL = {
-  "1ro": "Primaria", "2do": "Primaria",
+  "1ro": "Secundaria", "2do": "Secundaria",
   "3ro": "Secundaria", "4to": "Secundaria", "5to": "Secundaria"
 };
 const GRADO_GRADIENTS = {
@@ -76,86 +79,176 @@ function isAlertaSnoozed(alertaId) {
   if (diff > 2 * 24 * 60 * 60 * 1000) { localStorage.removeItem('alerta_snoozed_' + alertaId); return false; }
   return true;
 }
-async function actualizarPanelDerecho(dashboard, alertas) {
-  const secciones = dashboard.secciones || [];
-  const alertasRaw = alertas?.alertas || [];
-  const alertasList = alertasRaw.filter(a => !isAlertaSnoozed(a.id));
+let _psRightSesiones = [];
+let _psRightDia = "";
+let _psRightAlertas = [];
+let _psRightComunicados = [];
+let _psSesionesVisibles = 5;
+let _psAlertasVisibles = 5;
+let _psComunicadosVisibles = 5;
+const PS_RIGHT_LIMIT = 5;
 
-  const sessionEl = document.getElementById("psRightSession");
-  if (sessionEl) {
-    try {
-      const hoy = await apiFetch("/postgres/psicologia/sesiones-hoy").catch(() => null);
-      const sesiones = hoy?.sesiones || [];
-      if (sesiones.length > 0) {
-        sessionEl.innerHTML = `
-          <div style="font-size:10.5px; color:var(--gris); margin-bottom:8px;">${escaparHtml(hoy.dia || '')} &middot; Tutoria de hoy</div>
-          ${sesiones.map(s => `
-            <div class="session">
-              <strong>${escaparHtml(s.nombre || `${s.grado} ${s.letra}`)}</strong>
-              <span>Tutor: ${escaparHtml(s.tutor_nombres || '')} ${escaparHtml(s.tutor_apellidos || '')} &middot; ${s.total_estudiantes} estudiante(s)</span>
-            </div>
-          `).join('')}
-        `;
-      } else {
-        sessionEl.innerHTML = `
-          <div class="empty">
-            <div class="empty-icon"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg></div>
-            <strong>Hoy no hay tutoria</strong>
-            <p>${hoy?.dia || ''}: sin sesiones programadas</p>
-          </div>
-        `;
-      }
-    } catch (_) {
-      const secciones = dashboard.secciones || [];
-      if (secciones.length > 0) {
-        const gradoCount = {};
-        secciones.forEach(s => { gradoCount[s.grado] = (gradoCount[s.grado] || 0) + 1; });
-        const gradosStr = Object.entries(gradoCount).map(([g, c]) => `${g} (${c} secc.)`).join(", ");
-        sessionEl.innerHTML = `
-          <div class="session">
-            <strong>${secciones.length} secciones con tutor</strong>
-            <span>${gradosStr}</span>
-          </div>
-        `;
-      }
-    }
+function _psVerMas(total, visibles, fn) {
+  if (total <= PS_RIGHT_LIMIT) return "";
+  const abierto = visibles >= total;
+  return `<button type="button" class="side-more" onclick="${fn}()" aria-expanded="${abierto}">
+    <span>${abierto ? "Ver menos" : "Ver más"}</span>
+    <svg class="${abierto ? "up" : ""}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
+  </button>`;
+}
+
+function renderSesionesDerecha() {
+  const el = document.getElementById("psRightSession");
+  if (!el) return;
+  if (!_psRightSesiones.length) {
+    el.innerHTML = `
+      <div class="empty">
+        <div class="empty-icon"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg></div>
+        <strong>Hoy no hay tutoría</strong>
+        <p>${_psRightDia ? escaparHtml(_psRightDia) + ": sin sesiones programadas" : "Sin sesiones programadas"}</p>
+      </div>`;
+    return;
   }
-
-  const alertasEl = document.getElementById("psRightAlertas");
-  if (alertasEl) {
-    if (alertasList.length > 0) {
-      alertasEl.innerHTML = `<div style="max-height:360px; overflow-y:auto; overscroll-behavior:contain; padding-right:4px; display:grid; gap:8px; scrollbar-width:thin;">` + alertasList.map(a => {
-        const nivel = a.nivel_riesgo || a.nivel || "Medio";
-        const cls = nivel.includes("Alto") || nivel === "Alto riesgo" ? "alto" : "medio";
-        let primerMotivo = a.mensaje || '';
-        try {
-          let ms = [];
-          if (Array.isArray(a.motivos)) ms = a.motivos;
-          else if (typeof a.motivos === 'string') ms = JSON.parse(a.motivos);
-          if (ms.length > 0) primerMotivo = `${a.tipo ? a.tipo + ': ' : ''}` + String(ms[0]);
-        } catch (_) {}
-        return `
-          <div class="pending-item" style="border-left:3px solid ${cls === 'alto' ? '#d4483f' : '#f2b51d'}; cursor:pointer;" onclick="handlePendienteClick(this, ${a.id})" title="Ver alertas (estáticas hasta intervención)">
-            <div class="pending-icon" style="background:${cls === 'alto' ? '#fdeceb' : '#fef3c7'};color:${cls === 'alto' ? '#b91c1c' : '#92400e'};">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0Z"/><path d="M12 9v4M12 17h.01"/></svg>
-            </div>
-            <div class="pending-text">
-              <strong>${escaparHtml(`${a.nombres || ''} ${a.apellidos || ''}`.trim() || a.estudiante_nombre || 'Estudiante')}</strong>
-              <span>${escaparHtml(primerMotivo)}</span>
-            </div>
-          </div>
-        `;
-      }).join("") + `</div><div style="font-size:11px; color:#6b7280; text-align:center; margin-top:6px;">${alertasList.length} alerta${alertasList.length!==1?'s':''} pendiente${alertasList.length!==1?'s':''} · desplázate para ver todas</div>`;
-    } else {
-      alertasEl.innerHTML = `
-        <div class="empty">
-          <div class="empty-icon">&#9650;</div>
-          <strong>Sin alertas registradas</strong>
-          <p>Apareceran aqui al activarse el sistema</p>
+  const visibles = _psRightSesiones.slice(0, _psSesionesVisibles);
+  el.innerHTML = `
+    <div style="font-size:10.5px; color:var(--gris); margin-bottom:8px;">${escaparHtml(_psRightDia)}</div>
+    <div class="side-card-list">
+      ${visibles.map(s => `
+        <div class="session">
+          <strong>${escaparHtml(s.nombre || `${s.grado} ${s.letra}`)}</strong>
+          <span>Tutor: ${escaparHtml(s.tutor_nombres || '')} ${escaparHtml(s.tutor_apellidos || '')} &middot; ${s.total_estudiantes} estudiante(s)</span>
         </div>
-      `;
+      `).join("")}
+    </div>
+    ${_psVerMas(_psRightSesiones.length, _psSesionesVisibles, "verMasSesionesDerecha")}`;
+}
+
+function verMasSesionesDerecha() {
+  const total = _psRightSesiones.length;
+  _psSesionesVisibles = _psSesionesVisibles >= total ? PS_RIGHT_LIMIT : Math.min(total, _psSesionesVisibles + PS_RIGHT_LIMIT);
+  renderSesionesDerecha();
+}
+
+function _psAlertaItem(a) {
+  const nivel = a.nivel_riesgo || a.nivel || "Medio";
+  const cls = nivel.includes("Alto") || nivel === "Alto riesgo" ? "alto" : "medio";
+  let primerMotivo = a.mensaje || "";
+  try {
+    let ms = [];
+    if (Array.isArray(a.motivos)) ms = a.motivos;
+    else if (typeof a.motivos === "string") ms = JSON.parse(a.motivos);
+    if (ms.length > 0) primerMotivo = `${a.tipo ? a.tipo + ": " : ""}` + String(ms[0]);
+  } catch (_) {}
+  return `
+    <div class="pending-item" style="border-left:3px solid ${cls === "alto" ? "#d4483f" : "#f2b51d"}; cursor:pointer;" onclick="handlePendienteClick(this, ${a.id})" title="Ver alertas">
+      <div class="pending-icon" style="background:${cls === "alto" ? "#fdeceb" : "#fef3c7"};color:${cls === "alto" ? "#b91c1c" : "#92400e"};">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0Z"/><path d="M12 9v4M12 17h.01"/></svg>
+      </div>
+      <div class="pending-text">
+        <strong>${escaparHtml(`${a.nombres || ""} ${a.apellidos || ""}`.trim() || a.estudiante_nombre || "Estudiante")}</strong>
+        <span>${escaparHtml(primerMotivo)}</span>
+      </div>
+    </div>`;
+}
+
+function renderAlertasDerecha() {
+  const el = document.getElementById("psRightAlertas");
+  if (!el) return;
+  if (!_psRightAlertas.length) {
+    el.innerHTML = `
+      <div class="empty">
+        <div class="empty-icon">&#9650;</div>
+        <strong>Sin alertas registradas</strong>
+        <p>Aparecerán aquí al activarse el sistema</p>
+      </div>`;
+    return;
+  }
+  const visibles = _psRightAlertas.slice(0, _psAlertasVisibles);
+  el.innerHTML = `
+    <div class="side-card-list">${visibles.map(_psAlertaItem).join("")}</div>
+    ${_psVerMas(_psRightAlertas.length, _psAlertasVisibles, "verMasAlertasDerecha")}`;
+}
+
+function verMasAlertasDerecha() {
+  const total = _psRightAlertas.length;
+  _psAlertasVisibles = _psAlertasVisibles >= total ? PS_RIGHT_LIMIT : Math.min(total, _psAlertasVisibles + PS_RIGHT_LIMIT);
+  renderAlertasDerecha();
+}
+
+function _psComunicadoItem(n) {
+  const leida = Boolean(n.leida);
+  return `
+    <div class="pending-item" style="border-left:3px solid #4d9af2;">
+      <div class="pending-icon" style="background:#eaf3ff;color:#0d63d8;font-size:13px;font-weight:800;">${leida ? "&#9993;" : "&#9679;"}</div>
+      <div class="pending-text">
+        <strong>${escaparHtml(n.titulo || "Notificación")}</strong>
+        <span>${escaparHtml(n.mensaje || "")}</span>
+      </div>
+    </div>`;
+}
+
+function renderComunicadosDerecha() {
+  const el = document.getElementById("psRightComunicados");
+  if (!el) return;
+  if (!_psRightComunicados.length) {
+    el.innerHTML = `
+      <div class="empty">
+        <div class="empty-icon">&#9993;</div>
+        <p>No se encontraron anuncios</p>
+      </div>`;
+    return;
+  }
+  const visibles = _psRightComunicados.slice(0, _psComunicadosVisibles);
+  el.innerHTML = `
+    <div class="side-card-list">${visibles.map(_psComunicadoItem).join("")}</div>
+    ${_psVerMas(_psRightComunicados.length, _psComunicadosVisibles, "verMasComunicadosDerecha")}`;
+}
+
+function verMasComunicadosDerecha() {
+  const total = _psRightComunicados.length;
+  _psComunicadosVisibles = _psComunicadosVisibles >= total ? PS_RIGHT_LIMIT : Math.min(total, _psComunicadosVisibles + PS_RIGHT_LIMIT);
+  renderComunicadosDerecha();
+}
+
+async function cargarComunicadosDerecha() {
+  try {
+    const notifs = await apiFetch("/postgres/notificaciones?limite=100");
+    _psRightComunicados = Array.isArray(notifs) ? notifs : [];
+  } catch (_) {
+    _psRightComunicados = [];
+  }
+  _psComunicadosVisibles = PS_RIGHT_LIMIT;
+  renderComunicadosDerecha();
+}
+
+async function actualizarPanelDerecho(dashboard, alertas) {
+  const alertasRaw = alertas?.alertas || [];
+  _psRightAlertas = alertasRaw.filter(a => !isAlertaSnoozed(a.id));
+  _psAlertasVisibles = PS_RIGHT_LIMIT;
+
+  try {
+    const hoy = await apiFetch("/postgres/psicologia/sesiones-hoy").catch(() => null);
+    _psRightSesiones = hoy?.sesiones || [];
+    _psRightDia = hoy?.dia || "";
+    _psSesionesVisibles = PS_RIGHT_LIMIT;
+    renderSesionesDerecha();
+  } catch (_) {
+    const secciones = dashboard.secciones || [];
+    const sessionEl = document.getElementById("psRightSession");
+    if (sessionEl && secciones.length > 0) {
+      const gradoCount = {};
+      secciones.forEach(s => { gradoCount[s.grado] = (gradoCount[s.grado] || 0) + 1; });
+      const gradosStr = Object.entries(gradoCount).map(([g, c]) => `${g} (${c} secc.)`).join(", ");
+      sessionEl.innerHTML = `
+        <div class="session">
+          <strong>${secciones.length} secciones con tutor</strong>
+          <span>${gradosStr}</span>
+        </div>`;
     }
   }
+
+  renderAlertasDerecha();
+  cargarComunicadosDerecha();
 }
 
 function mostrarSeccionPsicologa(idSeccion, navItem) {
@@ -205,11 +298,8 @@ function handlePendienteClick(el, alertaId) {
   localStorage.setItem('alerta_snoozed_' + alertaId, Date.now().toString());
   el.style.transition="opacity .2s, transform .2s"; el.style.opacity="0"; el.style.transform="translateX(12px)";
   setTimeout(()=>{
-    el.remove();
-    const cont=document.getElementById("psRightAlertas");
-    if(cont && !cont.querySelector(".pending-item")){
-      cont.innerHTML=`<div class="empty"><div class="empty-icon">&#9650;</div><strong>Sin alertas registradas</strong><p>Apareceran aqui al activarse el sistema</p></div>`;
-    }
+    _psRightAlertas = _psRightAlertas.filter(a => String(a.id) !== String(alertaId));
+    renderAlertasDerecha();
     irAAlertas();
     setTimeout(()=>{
       const card=document.querySelector(`#alertasPsicologaLista [data-alerta-id="${alertaId}"]`);
@@ -234,7 +324,7 @@ function renderizarDashboardInicio(dashboard) {
   secciones.forEach(s => {
     if (!gradosMap[s.grado]) gradosMap[s.grado] = { grado: s.grado, nivel: s.nivel, secciones: [], total: 0 };
     gradosMap[s.grado].secciones.push(s);
-    gradosMap[s.grado].total++;
+    gradosMap[s.grado].total += Number(s.total_estudiantes || 0);
   });
 
   const grados = Object.values(gradosMap).sort((a, b) => {
@@ -1346,6 +1436,23 @@ async function guardarTestDesdeIA(){
 function esHoyAlerta(iso){ const d=new Date(iso), h=new Date(); return d.getFullYear()===h.getFullYear() && d.getMonth()===h.getMonth() && d.getDate()===h.getDate(); }
 function toggleAlertas15(){ _alertas15Abierto=!_alertas15Abierto; renderAlertasPsicologa(); }
 function toggleAlertas30(){ _alertas30Abierto=!_alertas30Abierto; renderAlertasPsicologa(); }
+function verMasAlertasHoy(){
+  const total = _alertasCache.filter(a => esHoyAlerta(a.creada_en)).length;
+  _alertasHoyVisibles = _alertasHoyVisibles >= total ? 5 : Math.min(total, _alertasHoyVisibles + 5);
+  renderAlertasPsicologa();
+}
+function verMasAlertas15(){
+  const ahora=Date.now(), hace15=ahora-15*86400000;
+  const total = _alertasCache.filter(a => !esHoyAlerta(a.creada_en) && new Date(a.creada_en).getTime()>=hace15).length;
+  _alertas15Visibles = _alertas15Visibles >= total ? 5 : Math.min(total, _alertas15Visibles + 5);
+  renderAlertasPsicologa();
+}
+function verMasAlertas30(){
+  const ahora=Date.now(), hace15=ahora-15*86400000, hace30=ahora-30*86400000;
+  const total = _alertasCache.filter(a => { const t=new Date(a.creada_en).getTime(); return !esHoyAlerta(a.creada_en) && t>=hace30 && t<hace15; }).length;
+  _alertas30Visibles = _alertas30Visibles >= total ? 5 : Math.min(total, _alertas30Visibles + 5);
+  renderAlertasPsicologa();
+}
 
 function renderAlertasPsicologa(){
   const container = document.getElementById("alertasPsicologaLista");
@@ -1372,9 +1479,9 @@ function renderAlertasPsicologa(){
     if(f.getTime()===ayer.getTime()) return "Ayer";
     return d.toLocaleDateString("es-PE",{day:"2-digit",month:"short",year:"numeric"});
   }
-  function grupoAlertas(arr){
+  function grupoAlertas(arr, visibles = arr.length){
     if(arr.length===0) return `<div style="padding:18px; text-align:center; color:#9ca3af; font-size:12px;">Sin alertas en este rango.</div>`;
-    const g={}; arr.forEach(a=>{ const k=new Date(a.creada_en).toISOString().slice(0,10); if(!g[k]) g[k]={label:etqAlerta(a.creada_en),items:[]}; g[k].items.push(a); });
+    const g={}; arr.slice(0, visibles).forEach(a=>{ const k=new Date(a.creada_en).toISOString().slice(0,10); if(!g[k]) g[k]={label:etqAlerta(a.creada_en),items:[]}; g[k].items.push(a); });
     return Object.entries(g).map(([k,v])=> `<div style="padding:8px 14px 4px; font-size:11px; font-weight:700; color:#9ca3af; text-transform:uppercase;">${v.label}</div>${v.items.map(a=> renderCardAlerta(a)).join("")}`).join("");
   }
   function renderCardAlerta(a){
@@ -1430,9 +1537,12 @@ function renderAlertasPsicologa(){
 
   container.innerHTML = `
     <div style="background:#f9fafb; padding:8px 14px; font-size:11px; font-weight:800; color:#374151; letter-spacing:.3px;">Hoy — ${new Date().toLocaleDateString("es-PE",{day:"2-digit",month:"short",year:"numeric"})} <span style="font-weight:600; color:#9ca3af;">(${cntHoy})</span></div>
-    <div style="max-height:420px; overflow-y:auto; padding:8px; background:white; border-bottom:1px solid #f3f4f6;">${hoyItems.length? grupoAlertas(hoyItems): `<div style="padding:20px; text-align:center; color:#9ca3af; font-size:12px;">Sin alertas hoy.</div>`}</div>
-    ${cnt15>0? `<button onclick="toggleAlertas15()" style="width:100%; display:flex; justify-content:space-between; align-items:center; padding:12px 14px; background:${_alertas15Abierto?'#edf4ff':'white'}; border:none; border-bottom:1px solid #f3f4f6; cursor:pointer;"><span style="font-size:13px; font-weight:700; color:${_alertas15Abierto?'#0d63d8':'#111827'};">Últimos 15 días <span style="font-size:11px; font-weight:700; background:${_alertas15Abierto?'#0d63d8':'#f3f4f6'}; color:${_alertas15Abierto?'white':'#6b7280'}; padding:2px 7px; border-radius:999px;">${cnt15}</span></span><span style="font-size:13px; color:#9ca3af; transform:${_alertas15Abierto?'rotate(180deg)':'none'};">▾</span></button><div style="display:${_alertas15Abierto?'block':'none'}; max-height:380px; overflow-y:auto; padding:8px; background:white; border-bottom:1px solid #f3f4f6;">${grupoAlertas(items15)}</div>`:''}
-    ${cnt30>0? `<button onclick="toggleAlertas30()" style="width:100%; display:flex; justify-content:space-between; align-items:center; padding:12px 14px; background:${_alertas30Abierto?'#edf4ff':'white'}; border:none; cursor:pointer;"><span style="font-size:13px; font-weight:700; color:${_alertas30Abierto?'#0d63d8':'#111827'};">Últimos 30 días <span style="font-size:11px; font-weight:700; background:${_alertas30Abierto?'#0d63d8':'#f3f4f6'}; color:${_alertas30Abierto?'white':'#6b7280'}; padding:2px 7px; border-radius:999px;">${cnt30}</span></span><span style="font-size:13px; color:#9ca3af; transform:${_alertas30Abierto?'rotate(180deg)':'none'};">▾</span></button><div style="display:${_alertas30Abierto?'block':'none'}; max-height:420px; overflow-y:auto; padding:8px; background:white;">${grupoAlertas(items30)}</div>`:''}
+    <div style="padding:8px; background:white; border-bottom:1px solid #f3f4f6;">
+      ${hoyItems.length ? grupoAlertas(hoyItems, _alertasHoyVisibles) : `<div style="padding:20px; text-align:center; color:#9ca3af; font-size:12px;">Sin alertas hoy.</div>`}
+      ${hoyItems.length ? _psVerMas(cntHoy, _alertasHoyVisibles, "verMasAlertasHoy") : ""}
+    </div>
+    ${cnt15>0? `<button onclick="toggleAlertas15()" style="width:100%; display:flex; justify-content:space-between; align-items:center; padding:12px 14px; background:${_alertas15Abierto?'#edf4ff':'white'}; border:none; border-bottom:1px solid #f3f4f6; cursor:pointer;"><span style="font-size:13px; font-weight:700; color:${_alertas15Abierto?'#0d63d8':'#111827'};">Últimos 15 días <span style="font-size:11px; font-weight:700; background:${_alertas15Abierto?'#0d63d8':'#f3f4f6'}; color:${_alertas15Abierto?'white':'#6b7280'}; padding:2px 7px; border-radius:999px;">${cnt15}</span></span><span style="font-size:13px; color:#9ca3af; transform:${_alertas15Abierto?'rotate(180deg)':'none'};">▾</span></button><div style="display:${_alertas15Abierto?'block':'none'}; padding:8px; background:white; border-bottom:1px solid #f3f4f6;">${grupoAlertas(items15, _alertas15Visibles)}${_psVerMas(cnt15, _alertas15Visibles, "verMasAlertas15")}</div>`:''}
+    ${cnt30>0? `<button onclick="toggleAlertas30()" style="width:100%; display:flex; justify-content:space-between; align-items:center; padding:12px 14px; background:${_alertas30Abierto?'#edf4ff':'white'}; border:none; cursor:pointer;"><span style="font-size:13px; font-weight:700; color:${_alertas30Abierto?'#0d63d8':'#111827'};">Últimos 30 días <span style="font-size:11px; font-weight:700; background:${_alertas30Abierto?'#0d63d8':'#f3f4f6'}; color:${_alertas30Abierto?'white':'#6b7280'}; padding:2px 7px; border-radius:999px;">${cnt30}</span></span><span style="font-size:13px; color:#9ca3af; transform:${_alertas30Abierto?'rotate(180deg)':'none'};">▾</span></button><div style="display:${_alertas30Abierto?'block':'none'}; padding:8px; background:white;">${grupoAlertas(items30, _alertas30Visibles)}${_psVerMas(cnt30, _alertas30Visibles, "verMasAlertas30")}</div>`:''}
   `;
 }
 
@@ -1444,6 +1554,7 @@ async function cargarAlertasPsicologa(data) {
     const alertas = data?.alertas || data || [];
     _alertasCache = Array.isArray(alertas) ? alertas : [];
     _alertas15Abierto=false; _alertas30Abierto=false;
+    _alertasHoyVisibles=5; _alertas15Visibles=5; _alertas30Visibles=5;
     renderAlertasPsicologa();
   } catch (e) {
     container.innerHTML = `
@@ -1693,7 +1804,8 @@ async function verPerfilInline(estudianteId, nombre) {
 // Destino pendiente entre páginas (detalle → psicologa): abre la sección indicada
 function irSeccionDestino() {
   try {
-    const d = localStorage.getItem("sat_ps_seccion_destino");
+    const hash = String(location.hash || "").replace("#", "");
+    const d = hash.startsWith("ps-") ? hash : localStorage.getItem("sat_ps_seccion_destino");
     if (!d) return;
     localStorage.removeItem("sat_ps_seccion_destino");
     psMenuGo(d, null);
@@ -1712,8 +1824,23 @@ const PS_MENU = [
   { sec: 'ps-derivaciones', label: 'Derivaciones', icon: '<path d="M16 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 11v-6a2 2 0 0 0-2-2H10a2 2 0 0 0-2 2v6"/><polyline points="9 11 12 14 15 11"/>', badge: 'badgeDerivaciones' },
   { sec: 'ps-expediente', label: 'Expediente', icon: '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/>' },
   { sec: 'ps-documentacion', label: 'Documentación', icon: '<path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/>' },
-  { sec: 'ps-incidencias', label: 'Incidencias', icon: '<circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/>' }
+  { sec: 'ps-incidencias', label: 'Incidencias', icon: '<circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/>' },
+  { fn: 'irCasosDelta', label: 'Casos y derivaciones', icon: '<path d="M21 8v13H3V8"/><path d="M1 3h22v5H1z"/><path d="M10 12h4"/>' },
+  { fn: 'irPanelInstitucional', label: 'Panel institucional', icon: '<path d="M3 3v18h18"/><path d="M7 15l4-5 3 3 5-7"/>' },
+  { fn: 'irNotificaciones', label: 'Notificaciones', icon: '<path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/>' }
 ];
+
+function irCasosDelta() {
+  window.location.href = 'casos.html';
+}
+
+function irPanelInstitucional() {
+  window.location.href = 'panel-institucional.html';
+}
+
+function irNotificaciones() {
+  window.location.href = 'notificaciones.html';
+}
 function psMenuGo(sec, el) {
   mostrarSeccionPsicologa(sec, el || null);
   if (sec === 'ps-derivaciones' && typeof cargarDerivacionesPendientes === 'function') cargarDerivacionesPendientes();
@@ -1735,6 +1862,7 @@ function renderMenuPsicologa(active) {
       ${m.badge ? `<div class="badge" id="${m.badge}">0</div>` : ''}
     </div>`).join('');
   psMenuBadges();
+  setTimeout(() => { if (typeof window.initSidebarScroll === 'function') window.initSidebarScroll(); }, 0);
 }
 function renderMenuDetalle() {
   const nav = document.getElementById('detMenu');
@@ -1751,6 +1879,7 @@ function renderMenuDetalle() {
     </a>`;
   }).join('');
   psMenuBadges();
+  setTimeout(() => { if (typeof window.initSidebarScroll === 'function') window.initSidebarScroll(); }, 0);
 }
 async function psMenuBadges() {
   try {

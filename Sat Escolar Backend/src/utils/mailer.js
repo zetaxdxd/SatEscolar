@@ -79,12 +79,27 @@ async function crearTransporte(host, port, secure, auth) {
   return nodemailer.createTransport(opts);
 }
 
-async function enviarCorreo({ para, codigo, asunto, texto }) {
+function plantillaCorreo({ texto, html }) {
+  if (html) return html;
+  return `
+    <div style="font-family:Arial,sans-serif;max-width:480px;margin:auto;border:1px solid #e5e5e5;border-radius:12px;overflow:hidden">
+      <div style="background:#03275f;padding:18px 24px;display:flex;align-items:center;gap:10px">
+        <span style="color:#fff;font-size:20px;font-weight:bold">SAT</span>
+        <span style="color:#f2b51d;font-size:20px;font-weight:bold">Escolar</span>
+      </div>
+      <div style="padding:24px">
+        <p>Hola,</p>
+        <p>${texto || ""}</p>
+      </div>
+    </div>`;
+}
+
+async function enviarHtml({ para, asunto, html }) {
   const cfg = getConfig();
   if (!cfg.smtpHost || !cfg.smtpUser || !cfg.smtpPassword) {
     console.warn(`[correo] SMTP no configurado. Para: ${para}`);
-    console.warn(`[correo] ${asunto}: ${texto} Codigo: ${codigo}`);
-    return;
+    console.warn(`[correo] ${asunto} (modo demo, no se envió)`);
+    return { enviado: false, modo: "dev" };
   }
   const auth = { user: cfg.smtpUser, pass: cfg.smtpPassword };
   // Gmail: si el puerto 465 no responde, se reintenta con 587 STARTTLS y viceversa
@@ -100,27 +115,13 @@ async function enviarCorreo({ para, codigo, asunto, texto }) {
     from: `"${cfg.emailFrom}" <${cfg.smtpFromEmail}>`,
     to: para,
     subject: asunto,
-    html: `
-      <div style="font-family:Arial,sans-serif;max-width:480px;margin:auto;border:1px solid #e5e5e5;border-radius:12px;overflow:hidden">
-        <div style="background:#03275f;padding:18px 24px;display:flex;align-items:center;gap:10px">
-          <span style="color:#fff;font-size:20px;font-weight:bold">SAT</span>
-          <span style="color:#f2b51d;font-size:20px;font-weight:bold">Escolar</span>
-        </div>
-        <div style="padding:24px">
-          <p>Hola,</p>
-          <p>${texto}</p>
-          <div style="background:#f0f4ff;border:1px dashed #063b91;border-radius:8px;padding:16px;text-align:center;font-size:28px;letter-spacing:6px;font-weight:bold;color:#063b91">${codigo}</div>
-          <p style="font-size:12px;color:#888;margin-top:16px">Este código es de un solo uso y expira en 10 minutos. Si no solicitaste esta operación, ignora este correo.</p>
-        </div>
-      </div>
-    `,
+    html
   };
-  const htmlBody = opciones.html;
   // 1) API HTTP de Brevo primero (no usa puertos SMTP)
   try {
-    if (await enviarPorBrevoHttp({ para, asunto, html: htmlBody, nombreRemitente: cfg.emailFrom, emailRemitente: cfg.smtpFromEmail })) {
+    if (await enviarPorBrevoHttp({ para, asunto, html, nombreRemitente: cfg.emailFrom, emailRemitente: cfg.smtpFromEmail })) {
       console.log(`[correo] Enviado a ${para} (brevo-http)`);
-      return;
+      return { enviado: true, modo: "brevo" };
     }
   } catch (e) {
     console.error(`[correo] Brevo HTTP falló (${para}): ${e.message}`);
@@ -131,7 +132,7 @@ async function enviarCorreo({ para, codigo, asunto, texto }) {
       const t = await crearTransporte(it.host, it.port, it.secure, auth);
       await t.sendMail(opciones);
       console.log(`[correo] Enviado a ${para} (${it.tag})`);
-      return;
+      return { enviado: true, modo: "smtp" };
     } catch (e) {
       ultimoError = e;
       console.error(`[correo] Intento ${it.tag} ${it.host}:${it.port} falló (${para}): ${e.message}`);
@@ -148,13 +149,34 @@ async function enviarCorreo({ para, codigo, asunto, texto }) {
       const respaldo = await crearTransporte(bHost, process.env.SMTP_PORT_RESPALDO ? Number(process.env.SMTP_PORT_RESPALDO) : 587, false, { user: bUser, pass: bPass });
       await respaldo.sendMail(opciones);
       console.log(`[correo] Enviado por respaldo`);
-      return;
+      return { enviado: true, modo: "smtp-respaldo" };
     } catch (e2) {
       console.error(`[correo] Respaldo falló: ${e2.message}`);
       ultimoError = e2;
     }
   }
-  throw ultimoError;
+  throw ultimoError || new Error("No se pudo enviar el correo");
+}
+
+async function enviarCorreo({ para, codigo, asunto, texto, html }) {
+  const htmlBody = html || `
+    <div style="font-family:Arial,sans-serif;max-width:480px;margin:auto;border:1px solid #e5e5e5;border-radius:12px;overflow:hidden">
+      <div style="background:#03275f;padding:18px 24px;display:flex;align-items:center;gap:10px">
+        <span style="color:#fff;font-size:20px;font-weight:bold">SAT</span>
+        <span style="color:#f2b51d;font-size:20px;font-weight:bold">Escolar</span>
+      </div>
+      <div style="padding:24px">
+        <p>Hola,</p>
+        <p>${texto || ""}</p>
+        <div style="background:#f0f4ff;border:1px dashed #063b91;border-radius:8px;padding:16px;text-align:center;font-size:28px;letter-spacing:6px;font-weight:bold;color:#063b91">${codigo || ""}</div>
+        <p style="font-size:12px;color:#888;margin-top:16px">Este código es de un solo uso y expira en 10 minutos. Si no solicitaste esta operación, ignora este correo.</p>
+      </div>
+    </div>`;
+  return enviarHtml({ para, asunto, html: htmlBody });
+}
+
+function enviarCorreoSimple({ para, asunto, texto, html }) {
+  return enviarHtml({ para, asunto, html: plantillaCorreo({ texto, html }) });
 }
 
 function enviarCodigoVerificacion(para, codigo) {
@@ -166,4 +188,4 @@ function enviarCodigoVerificacion(para, codigo) {
   });
 }
 
-module.exports = { enviarCorreo, enviarCodigoVerificacion };
+module.exports = { enviarCorreo, enviarCorreoSimple, enviarCodigoVerificacion };

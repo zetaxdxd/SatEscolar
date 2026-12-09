@@ -285,6 +285,87 @@ function mostrarToastGlobal(msg, tipo="ok"){
   });
 })();
 
+// ── Mantener la posición de scroll de la barra lateral entre páginas ──
+(function(){
+  const KEY = 'sat_sidebar_scroll';
+  function guardar(nav) {
+    try { sessionStorage.setItem(KEY, String(nav.scrollTop)); } catch (_) {}
+  }
+  function init() {
+    let guardado = null;
+    try { guardado = sessionStorage.getItem(KEY); } catch (_) {}
+    document.querySelectorAll('.sidebar-nav, .sat-sidebar-nav, .menu').forEach(nav => {
+      if (nav.dataset.satScrollReady !== '1') {
+        nav.dataset.satScrollReady = '1';
+        nav.addEventListener('scroll', () => guardar(nav), { passive: true });
+        nav.addEventListener('click', (e) => {
+          const link = e.target.closest('a');
+          if (link && link.getAttribute('href') === '#') e.preventDefault();
+          guardar(nav);
+        }, true);
+      }
+      if (guardado !== null && nav.scrollHeight > nav.clientHeight) {
+        const top = Number(guardado);
+        if (Number.isFinite(top)) nav.scrollTop = Math.max(0, top);
+      }
+    });
+  }
+  window.initSidebarScroll = init;
+  document.addEventListener('DOMContentLoaded', () => {
+    init();
+    setTimeout(init, 0);
+    setTimeout(init, 120);
+    setTimeout(init, 400);
+  });
+  window.addEventListener('load', () => {
+    init();
+    setTimeout(init, 100);
+  });
+})();
+
+// ── Modo embed para el shell Angular ──
+(function(){
+  let embed = false;
+  try {
+    embed = new URLSearchParams(location.search).get('embed') === '1' || window.self !== window.top;
+  } catch (_) {}
+  if (!embed) return;
+
+  const html = document.documentElement;
+  html.classList.add('sat-embed');
+  const sharedPages = new Set(['casos.html', 'panel-institucional.html', 'notificaciones.html']);
+  const pageName = location.pathname.split('/').pop() || '';
+  if (sharedPages.has(pageName)) {
+    html.classList.add('sat-embed-shared');
+    try {
+      const hostWidth = window.top && window.top !== window ? window.top.innerWidth : window.innerWidth;
+      if (hostWidth >= 1200) html.classList.add('sat-embed-wide');
+    } catch (_) {}
+  }
+
+  function avisarNavegacion(href) {
+    try {
+      window.parent.postMessage({ type: 'sat:legacy-nav', href }, location.origin);
+    } catch (_) {}
+  }
+
+  document.addEventListener('click', (event) => {
+    const link = event.target && event.target.closest && event.target.closest('a[href]');
+    if (!link) return;
+    const href = link.getAttribute('href');
+    if (!href || href.startsWith('#') || href.startsWith('javascript:')) return;
+    if (link.target === '_blank' || link.hasAttribute('download')) return;
+
+    let url;
+    try { url = new URL(href, location.href); } catch (_) { return; }
+    if (url.origin !== location.origin || !/\.html?$/.test(url.pathname)) return;
+    if (url.pathname === location.pathname && url.search === location.search) return;
+
+    event.preventDefault();
+    avisarNavegacion(url.pathname + url.search + url.hash);
+  }, true);
+})();
+
 // Validación de contraseña fuerte — compartida (antes solo existía en admin.js
 // y el panel del docente tutor fallaba en silencio al crear alumnos).
 // Retorna null si es válida, o el mensaje de error.

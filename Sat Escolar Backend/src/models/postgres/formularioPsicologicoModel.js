@@ -114,10 +114,10 @@ async function listarFormularios() {
       LEFT JOIN formulario_preguntas p ON p.formulario_id = f.id
       LEFT JOIN secciones s
         ON s.nivel = f.nivel
-       AND s.grado = f.grado
-       AND s.letra = f.seccion
+       AND (f.grado IS NULL OR s.grado = f.grado)
+       AND (f.seccion IS NULL OR s.letra = f.seccion)
       LEFT JOIN docente_secciones ds ON ds.seccion_id = s.id
-      LEFT JOIN docentes d ON d.id = ds.docente_id AND d.activo = TRUE
+      LEFT JOIN docentes d ON d.id = ds.docente_id AND d.activo = TRUE AND d.es_tutor = TRUE
       LEFT JOIN formulario_habilitaciones h
         ON h.formulario_id = f.id
        AND h.docente_id = d.id
@@ -147,10 +147,10 @@ async function listarHabilitacionesDocentes(formularioId) {
       FROM formularios_psicologicos f
       JOIN secciones s
         ON s.nivel = f.nivel
-       AND s.grado = f.grado
-       AND s.letra = f.seccion
+       AND (f.grado IS NULL OR s.grado = f.grado)
+       AND (f.seccion IS NULL OR s.letra = f.seccion)
       JOIN docente_secciones ds ON ds.seccion_id = s.id
-      JOIN docentes d ON d.id = ds.docente_id AND d.activo = TRUE
+      JOIN docentes d ON d.id = ds.docente_id AND d.activo = TRUE AND d.es_tutor = TRUE
       LEFT JOIN formulario_habilitaciones h
         ON h.formulario_id = f.id
        AND h.docente_id = d.id
@@ -307,7 +307,26 @@ async function obtenerFormularioActivoParaEstudiante(estudianteId) {
     [estudianteId]
   );
 
-  const formulario = result.rows[0];
+  let formulario = result.rows[0];
+  if (!formulario) {
+    const envio = await query(
+      `SELECT f.*, fe.enviado_en AS fecha_habilitacion,
+              'Psicología' AS habilitado_por,
+              COUNT(DISTINCT p.id)::int AS total_preguntas,
+              COUNT(DISTINCT r.pregunta_id)::int AS total_respondidas
+       FROM formulario_envios fe
+       JOIN formularios_psicologicos f ON f.id = fe.formulario_id
+       LEFT JOIN formulario_preguntas p ON p.formulario_id = f.id
+       LEFT JOIN formulario_respuestas r ON r.formulario_id = f.id AND r.estudiante_id = fe.estudiante_id
+       WHERE fe.estudiante_id = $1 AND fe.estado IN ('enviado','pendiente')
+         AND f.activo = TRUE
+       GROUP BY f.id, fe.enviado_en
+       HAVING COUNT(DISTINCT r.pregunta_id) = 0
+       ORDER BY fe.enviado_en DESC LIMIT 1`,
+      [estudianteId]
+    );
+    formulario = envio.rows[0];
+  }
   if (!formulario) return null;
   return obtenerFormularioPorId(formulario.id).then(detalle => ({
     ...detalle,
@@ -340,6 +359,18 @@ async function guardarRespuestasEstudiante({ formularioId, estudianteId, respues
     );
 
     if (!acceso.rows[0]) {
+      const envio = await client.query(
+        `SELECT fe.id FROM formulario_envios fe
+         JOIN formularios_psicologicos f ON f.id = fe.formulario_id
+         WHERE fe.estudiante_id = $1 AND fe.formulario_id = $2
+           AND fe.estado IN ('enviado','pendiente') AND f.activo = TRUE
+         LIMIT 1`,
+        [estudianteId, formularioId]
+      );
+      if (envio.rows[0]) acceso.rows.push(envio.rows[0]);
+    }
+
+    if (!acceso.rows[0]) {
       const error = new Error("Formulario no habilitado para este estudiante");
       error.status = 403;
       throw error;
@@ -361,6 +392,11 @@ async function guardarRespuestasEstudiante({ formularioId, estudianteId, respues
       guardadas.push(result.rows[0]);
     }
 
+    await client.query(
+      `UPDATE formulario_envios SET estado = 'completado', completado_en = NOW()
+       WHERE formulario_id = $1 AND estudiante_id = $2`,
+      [formularioId, estudianteId]
+    );
     await client.query("COMMIT");
     return guardadas;
   } catch (error) {

@@ -17,6 +17,7 @@
     "db:pg:notas": "node src/db/migrateNotasSimples.js",
     "db:pg:observaciones": "node src/db/migrateObservacionesBimestre.js",
     "db:pg:campos": "node src/db/migrateCamposNota.js",
+    "db:pg:delta": "node src/db/migrateDelta2026.js",
     "db:pg:demo": "node src/db/seedDemo.js"
   },
   "dependencies": {

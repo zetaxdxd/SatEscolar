@@ -213,7 +213,7 @@ async function verificarCodigoYCrear(req, res) {
       // Busca sección por id o crea
       let seccionId = datos.seccionId || datos.seccion_id;
       if (!seccionId && datos.grado && datos.letra) {
-        const nivel = ["1ro","2do"].includes(datos.grado) ? "Primaria" : "Secundaria";
+        const nivel = "Secundaria";
         const existente = await require("../config/postgres").pool.query(
           `SELECT id FROM secciones WHERE nivel=$1 AND grado=$2 AND letra=$3`, [nivel, datos.grado, datos.letra]
         );

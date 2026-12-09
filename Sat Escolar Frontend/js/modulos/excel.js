@@ -209,6 +209,34 @@ function subirExcelNotas() {
 }
 
 
+async function descargarPlantillaNotas() {
+  const seccionId = Number(document.getElementById("nsSeccion")?.value);
+  const asignaturaId = Number(document.getElementById("nsCurso")?.value);
+  const trimestreId = Number(document.getElementById("nsTrimestre")?.value);
+  if (!seccionId || !asignaturaId || !trimestreId) {
+    alert("Selecciona sección, curso y bimestre antes de descargar la plantilla.");
+    return;
+  }
+  try {
+    const base = window.SAT_API_URL || "/api";
+    const qs = new URLSearchParams({ seccionId, asignaturaId, trimestreId });
+    const res = await fetch(`${base}/postgres/notas/plantilla?${qs}`, {
+      headers: { Authorization: `Bearer ${getToken()}` }
+    });
+    if (!res.ok) {
+      const data = await res.json().catch(() => ({}));
+      throw new Error(data.error || "No se pudo generar la plantilla");
+    }
+    const blob = await res.blob();
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = `plantilla-notas-${seccionId}.csv`;
+    a.click();
+    URL.revokeObjectURL(a.href);
+  } catch (e) { alert(e.message); }
+}
+
+
 async function procesarExcelNotas(evento) {
   const file = evento.target.files[0];
   const msg = document.getElementById("msgExcelNotas");
@@ -242,6 +270,7 @@ async function procesarExcelNotas(evento) {
       }
     }
     renderCamposNotasSimples();
+    _nsArchivoExcel = file.name;
     // Recarga la tabla con las columnas correctas antes de aplicar las notas del archivo
     await cargarNotasSimples();
     if (msg) msg.textContent = `Leído ${filas.length} estudiantes, ${campos.length} campos${kComportamiento ? ' (columna Comportamiento ignorada: ya no se evalúa)' : ''}. Revisa la tabla y guarda.`;
@@ -265,21 +294,22 @@ async function procesarExcelNotas(evento) {
       campos.forEach((campoNombre) => {
         const valor = String(f[campoNombre] || "").trim();
         if (!valor) return;
-        const letra = /^[ABDC][AD]?$/.test(valor.toUpperCase()) ? valor.toUpperCase() : letraDesdeNota(Number(valor));
+        const nota = notaDesdeValor(valor);
+        if (nota === undefined) return;
         // Índice real en la tabla (el orden del archivo puede diferir del servidor)
         const ci = _nsCampos.findIndex(c => c.nombre === campoNombre);
         if (ci < 0) return;
-        const select = fila.querySelector(`.nota-cuadrito[data-campo="${ci}"]`);
-        if (!select || !letra) return;
-        select.value = letra;
-        cambiarLetraNota(select);
+        const input = fila.querySelector(`.nota-cuadrito[data-campo="${ci}"]`);
+        if (!input) return;
+        input.value = String(nota);
+        cambiarLetraNota(input);
       });
       aplicadas++;
     });
     if (msg) {
       msg.textContent = sinCoincidencia
-        ? `Aplicadas notas de ${aplicadas} estudiantes. ${sinCoincidencia} filas no coincidieron con los estudiantes de la sección.`
-        : `Notas aplicadas a ${aplicadas} estudiantes. Revisa y pulsa "Guardar notas".`;
+        ? `Aplicadas notas de ${aplicadas} estudiantes. ${sinCoincidencia} filas no coincidieron con los estudiantes de la sección. Revisa y pulsa "Guardar notas".`
+        : `Notas aplicadas a ${aplicadas} estudiantes. Revisa y pulsa "Guardar notas" (se registrará la carga de ${file.name}).`;
     }
   } catch (e) {
     if (msg) { msg.className = "msg-err"; msg.textContent = "No se pudo leer el archivo: " + e.message; }

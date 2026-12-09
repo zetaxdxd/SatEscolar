@@ -46,6 +46,25 @@ let _expInlineFormatos = [];
 let _expEstCache = null;
 
 let _expGradosCache = null;
+const EXP_NIVEL = "Secundaria";
+const EXP_GRADOS = ["1ro", "2do", "3ro", "4to", "5to"];
+const EXP_ICONO_GRADO = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 10 12 5 2 10l10 5 10-5z"/><path d="M6 12v5c0 1.7 2.7 3 6 3s6-1.3 6-3v-5"/></svg>';
+const EXP_ICONO_SECCION = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>';
+const EXP_COLORES_GRADO = { "1ro": "blue", "2do": "purple", "3ro": "green", "4to": "dorado", "5to": "red" };
+
+function expTarjetaNivel(etiqueta, valor, detalle, color, icono, onclick) {
+  return `
+    <div class="stat-card" style="cursor:pointer;" onclick="${onclick}">
+      <div class="stat-top">
+        <div class="stat-label">${etiqueta}</div>
+        <div class="stat-icon ${color}">${icono}</div>
+      </div>
+      <div class="stat-number">${valor}</div>
+      <div style="font-size:11.5px; color:#6b7280; margin-top:6px;">${detalle}</div>
+    </div>
+  `;
+}
+
 async function renderExpedienteGrados() {
   const gradCont = document.getElementById("expGrados");
   const secCont = document.getElementById("expSecciones");
@@ -58,29 +77,21 @@ async function renderExpedienteGrados() {
   try {
     let secciones = _expGradosCache;
     if (!secciones) {
-      const dash = await apiFetch("/postgres/psicologia/dashboard").catch(()=>null);
-      secciones = dash?.secciones || await apiFetch("/postgres/psicologia/secciones-asignadas").catch(()=>[]);
+      const todas = await apiFetch("/postgres/secciones").catch(()=>[]);
+      const lista = Array.isArray(todas) ? todas : (todas.rows || todas.secciones || []);
+      secciones = lista.filter(s => s.nivel === EXP_NIVEL);
       _expGradosCache = secciones;
     }
-    const gradosMap = {};
-    secciones.forEach(s => {
-      if (!gradosMap[s.grado]) gradosMap[s.grado] = { grado: s.grado, nivel: s.nivel, secciones: [] };
-      gradosMap[s.grado].secciones.push(s);
-    });
-    const order = {"1ro":1,"2do":2,"3ro":3,"4to":4,"5to":5,"6to":6};
-    const grados = Object.values(gradosMap).sort((a,b)=>(order[a.grado]||99)-(order[b.grado]||99));
+    const secundaria = (secciones || []).filter(s => s.nivel === EXP_NIVEL);
     gradCont.innerHTML = `
-      <div style="display:grid; grid-template-columns:repeat(auto-fill, minmax(140px,1fr)); gap:10px;">
-        ${grados.map(g=>`
-          <div class="card" style="padding:14px; cursor:pointer; text-align:center; border:1px solid #e5e7eb;" onclick="navegarExpedienteSecciones('${g.grado}')">
-            <div style="width:36px; height:36px; border-radius:8px; background:var(--azul); display:grid; place-items:center; color:#fff; font-weight:800; font-size:12px; margin:0 auto 8px;">${g.grado}</div>
-            <div style="font-weight:700; font-size:13px;">${g.grado} - ${g.nivel}</div>
-            <div style="font-size:11px; color:var(--gris);">${g.secciones.length} secciones</div>
-          </div>
-        `).join("")}
+      <div class="exp-grados-grid">
+        ${EXP_GRADOS.map(grado => {
+          const total = secundaria.filter(s => s.grado === grado).length;
+          const detalle = `${EXP_NIVEL} · ${total} secci${total === 1 ? "ón" : "ones"}`;
+          return expTarjetaNivel("Grado", grado, detalle, EXP_COLORES_GRADO[grado] || "blue", EXP_ICONO_GRADO, `navegarExpedienteSecciones('${grado}')`);
+        }).join("")}
       </div>
     `;
-    if (!grados.length) gradCont.innerHTML = '<p style="font-size:12px; color:#9ca3af;">Sin secciones con tutor.</p>';
   } catch(e){
     gradCont.innerHTML = `<p style="font-size:12px; color:#b91c1c;">Error: ${escaparHtml(e.message)}</p>`;
   }
@@ -93,30 +104,32 @@ async function navegarExpedienteSecciones(grado){
   estCont?.classList.add("oculto");
   secCont?.classList.remove("oculto");
   secCont.innerHTML = `
-    <div style="display:flex; align-items:center; gap:8px; margin-bottom:10px;">
+    <div style="display:flex; align-items:center; gap:8px; margin-bottom:12px;">
       <a class="breadcrumb-link" style="cursor:pointer" onclick="renderExpedienteGrados()">Grados</a>
       <span>&rsaquo;</span>
-      <strong>${grado}</strong>
+      <strong>${grado} · ${EXP_NIVEL}</strong>
     </div>
-    <div id="expSeccionesList" style="display:grid; grid-template-columns:repeat(auto-fill, minmax(140px,1fr)); gap:10px;"></div>
+    <div id="expSeccionesList" style="display:grid; gap:10px;"></div>
   `;
   try{
     let secciones = _expGradosCache;
     if(!secciones){
-      const dash = await apiFetch("/postgres/psicologia/dashboard").catch(()=>null);
-      secciones = dash?.secciones || await apiFetch("/postgres/psicologia/secciones-asignadas").catch(()=>[]);
+      const todas = await apiFetch("/postgres/secciones").catch(()=>[]);
+      const lista = Array.isArray(todas) ? todas : (todas.rows || todas.secciones || []);
+      secciones = lista.filter(s => s.nivel === EXP_NIVEL);
       _expGradosCache = secciones;
     }
-    const filtradas = secciones.filter(s=>s.grado===grado);
+    const filtradas = (secciones || []).filter(s => s.nivel === EXP_NIVEL && s.grado === grado);
     const list = document.getElementById("expSeccionesList");
-    list.innerHTML = filtradas.map(s=>`
-      <div class="card" style="padding:14px; cursor:pointer; text-align:center; border:1px solid #e5e7eb;" onclick="navegarExpedienteEstudiantes('${s.grado}','${s.letra}',${s.id})">
-        <div style="width:36px; height:36px; border-radius:8px; background:var(--azul); display:grid; place-items:center; color:#fff; font-weight:800; font-size:12px; margin:0 auto 8px;">${s.grado} ${s.letra}</div>
-        <div style="font-weight:700; font-size:13px;">${s.grado} ${s.letra}</div>
-        <div style="font-size:11px; color:var(--gris);">${s.nivel}</div>
-      </div>
-    `).join("");
-    if (!filtradas.length) list.innerHTML = '<p style="font-size:12px; color:#9ca3af;">Sin secciones para este grado.</p>';
+    if (!filtradas.length) {
+      list.innerHTML = `<p style="font-size:12px; color:#9ca3af;">Sin secciones de ${EXP_NIVEL} para ${grado}.</p>`;
+      return;
+    }
+    list.className = "exp-secciones-grid";
+    list.innerHTML = filtradas.map(s => {
+      const detalle = `${escaparHtml(s.grado)} · ${EXP_NIVEL}`;
+      return expTarjetaNivel("Sección", escaparHtml(s.letra), detalle, "purple", EXP_ICONO_SECCION, `navegarExpedienteEstudiantes('${s.grado}','${s.letra}',${s.id})`);
+    }).join("");
   }catch(e){
     secCont.innerHTML += `<p style="font-size:12px; color:#b91c1c;">Error: ${e.message}</p>`;
   }
@@ -286,8 +299,8 @@ async function expInlineBuscar(q) {
   if (q.length < 2) { res.innerHTML = '<p style="font-size:12px; color:#9ca3af;">Escribe al menos 2 letras.</p>'; return; }
   res.innerHTML = '<p style="font-size:12px; color:#6b7280;">Buscando...</p>';
   try {
-    if (!_expInlineEstCache) _expInlineEstCache = await apiFetch("/postgres/estudiantes");
-    const list = (_expInlineEstCache || []).filter(e => `${e.nombres || ''} ${e.apellidos || ''}`.toLowerCase().includes(q)).slice(0, 8);
+    if (!_expInlineEstCache) _expInlineEstCache = await apiFetch("/postgres/estudiantes?nivel=Secundaria");
+    const list = (_expInlineEstCache || []).filter(e => e.nivel === EXP_NIVEL && `${e.nombres || ''} ${e.apellidos || ''}`.toLowerCase().includes(q)).slice(0, 8);
     res.innerHTML = list.length ? list.map(e => {
       const nom = `${e.nombres || ''} ${e.apellidos || ''}`.trim().replace(/'/g, "\\'");
       return `<div onclick="expInlineAbrir(${e.id}, '${nom}')" style="border:1px solid #e5e7eb; border-radius:10px; padding:10px 12px; background:white; cursor:pointer;" onmouseover="this.style.borderColor='#1a3a5c'" onmouseout="this.style.borderColor='#e5e7eb'"><strong style="font-size:13px; color:#1f2937;">${escaparHtml(e.nombres)} ${escaparHtml(e.apellidos)}</strong><div style="font-size:11px; color:#6b7280;">${escaparHtml(e.grado || '')} ${escaparHtml(e.letra || '')} · ${escaparHtml(e.correo || '')}</div></div>`;
@@ -513,7 +526,7 @@ const EXPEDIENTE_FORMS = {
       { k: 'edad', label: 'Edad', t: 'text', w: 'half' },
       { k: 'sexo', label: 'Sexo', t: 'text', w: 'half' },
       { k: 'gradoSeccion', label: 'Grado y sección', t: 'text' },
-      { k: 'nivelAcademico', label: 'Nivel académico', t: 'radio', opts: ['Inicial', 'Primaria', 'Secundaria'] },
+      { k: 'nivelAcademico', label: 'Nivel académico', t: 'radio', opts: ['Secundaria'] },
       { k: 'docenteResponsable', label: 'Docente responsable', t: 'text' },
       { k: 'apoderado', label: 'Nombres y apellidos del apoderado', t: 'text' },
       { k: 'celularApoderado', label: 'N.° de celular del apoderado', t: 'text', w: 'half' }

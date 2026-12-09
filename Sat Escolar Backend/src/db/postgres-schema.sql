@@ -1,6 +1,6 @@
 CREATE TABLE IF NOT EXISTS secciones (
   id SERIAL PRIMARY KEY,
-  nivel VARCHAR(20) NOT NULL CHECK (nivel IN ('Primaria', 'Secundaria')),
+  nivel VARCHAR(20) NOT NULL CHECK (nivel IN ('Secundaria')),
   grado VARCHAR(20) NOT NULL,
   letra VARCHAR(5) NOT NULL,
   nombre VARCHAR(40) GENERATED ALWAYS AS (grado || ' ' || letra) STORED,
@@ -299,7 +299,7 @@ CREATE TABLE IF NOT EXISTS formularios_psicologicos (
   id SERIAL PRIMARY KEY,
   titulo VARCHAR(180) NOT NULL,
   descripcion TEXT,
-  nivel VARCHAR(20) CHECK (nivel IN ('Primaria', 'Secundaria')),
+  nivel VARCHAR(20) CHECK (nivel IN ('Secundaria')),
   grado VARCHAR(20),
   seccion VARCHAR(5),
   creado_por INTEGER,
@@ -595,11 +595,8 @@ WHERE p.tipo = 'cerrada'
   END IS NOT NULL
 ON CONFLICT (pregunta_id, texto) DO NOTHING;
 
-INSERT INTO secciones (nivel, grado, letra)
-VALUES
-  ('Secundaria', '4to', 'F'),
-  ('Secundaria', '5to', 'A')
-ON CONFLICT (nivel, grado, letra) DO NOTHING;
+-- Las secciones se crean desde el seed o desde el panel de administración.
+-- No insertar secciones vacías automáticamente al inicializar el esquema.
 
 -- Secciones personalizadas (ej: 4to D) se mantienen para docentes tutores - no borrar
 -- DELETEs removidos para permitir cualquier sección creada por la directora

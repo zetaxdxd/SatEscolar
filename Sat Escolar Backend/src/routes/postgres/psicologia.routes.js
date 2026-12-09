@@ -101,7 +101,7 @@ router.get("/psicologia/secciones-asignadas", async (req, res) => {
         d.nombres AS tutor_nombres, d.apellidos AS tutor_apellidos
       FROM secciones s
       INNER JOIN docente_secciones ds ON ds.seccion_id = s.id
-      INNER JOIN docentes d ON d.id = ds.docente_id AND d.activo = TRUE
+      INNER JOIN docentes d ON d.id = ds.docente_id AND d.activo = TRUE AND d.es_tutor = TRUE
       ORDER BY s.id, d.nombres
     `);
     res.json(result.rows);
@@ -126,7 +126,7 @@ router.get("/psicologia/sesiones-hoy", async (req, res) => {
         (SELECT COUNT(*) FROM estudiantes e WHERE e.seccion_id = s.id AND e.activo = TRUE)::int AS total_estudiantes
       FROM secciones s
       INNER JOIN docente_secciones ds ON ds.seccion_id = s.id
-      INNER JOIN docentes d ON d.id = ds.docente_id AND d.activo = TRUE
+      INNER JOIN docentes d ON d.id = ds.docente_id AND d.activo = TRUE AND d.es_tutor = TRUE
       WHERE s.dia_tutoria = $1
       ORDER BY s.id, d.nombres
     `, [diaSemana]);
@@ -144,10 +144,11 @@ router.get("/psicologia/dashboard", async (req, res) => {
   try {
     const secciones = await query(`
       SELECT DISTINCT ON (s.id) s.id, s.nivel, s.grado, s.letra, s.nombre, s.dia_tutoria,
-        d.nombres AS tutor_nombres, d.apellidos AS tutor_apellidos
+        d.nombres AS tutor_nombres, d.apellidos AS tutor_apellidos,
+        (SELECT COUNT(*) FROM estudiantes e WHERE e.seccion_id = s.id AND e.activo = TRUE)::int AS total_estudiantes
       FROM secciones s
       INNER JOIN docente_secciones ds ON ds.seccion_id = s.id
-      INNER JOIN docentes d ON d.id = ds.docente_id AND d.activo = TRUE
+      INNER JOIN docentes d ON d.id = ds.docente_id AND d.activo = TRUE AND d.es_tutor = TRUE
       ORDER BY s.id, d.nombres
    `);
     const seccionIds = secciones.rows.map(s => s.id);

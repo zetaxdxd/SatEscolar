@@ -9,22 +9,22 @@ const { pool, closePool } = require("../config/postgres");
 const HASH = bcrypt.hashSync("123456", 10);
 
 const SECCIONES = [
-  { nivel: "Primaria", grado: "1ro", letra: "A" },
-  { nivel: "Primaria", grado: "1ro", letra: "B" },
-  { nivel: "Primaria", grado: "1ro", letra: "C" },
-  { nivel: "Primaria", grado: "1ro", letra: "D" },
-  { nivel: "Primaria", grado: "2do", letra: "A" },
-  { nivel: "Primaria", grado: "2do", letra: "B" },
-  { nivel: "Primaria", grado: "2do", letra: "C" },
-  { nivel: "Primaria", grado: "2do", letra: "D" },
-  { nivel: "Primaria", grado: "3ro", letra: "A" },
-  { nivel: "Primaria", grado: "3ro", letra: "B" },
-  { nivel: "Primaria", grado: "3ro", letra: "C" },
-  { nivel: "Primaria", grado: "4to", letra: "A" },
-  { nivel: "Primaria", grado: "4to", letra: "B" },
-  { nivel: "Primaria", grado: "4to", letra: "C" },
-  { nivel: "Primaria", grado: "5to", letra: "A" },
-  { nivel: "Primaria", grado: "5to", letra: "B" }
+  { nivel: "Secundaria", grado: "1ro", letra: "A" },
+  { nivel: "Secundaria", grado: "1ro", letra: "B" },
+  { nivel: "Secundaria", grado: "1ro", letra: "C" },
+  { nivel: "Secundaria", grado: "1ro", letra: "D" },
+  { nivel: "Secundaria", grado: "2do", letra: "A" },
+  { nivel: "Secundaria", grado: "2do", letra: "B" },
+  { nivel: "Secundaria", grado: "2do", letra: "C" },
+  { nivel: "Secundaria", grado: "2do", letra: "D" },
+  { nivel: "Secundaria", grado: "3ro", letra: "A" },
+  { nivel: "Secundaria", grado: "3ro", letra: "B" },
+  { nivel: "Secundaria", grado: "3ro", letra: "C" },
+  { nivel: "Secundaria", grado: "4to", letra: "A" },
+  { nivel: "Secundaria", grado: "4to", letra: "B" },
+  { nivel: "Secundaria", grado: "4to", letra: "C" },
+  { nivel: "Secundaria", grado: "5to", letra: "A" },
+  { nivel: "Secundaria", grado: "5to", letra: "B" }
 ];
 
 const NOMBRES = ["Adrian","Alessandro","Alexander","Alvaro","Anderson","Andre","Andres","Angel","Anthony","Brayan","Carlos","Christian","Daniel","David","Diego","Edison","Edwin","Elder","Elias","Enzo","Fabricio","Facundo","Fernando","Franco","Gabriel","Gianfranco","Gino","Gonzalo","Hugo","Ian","Jair","Jared","Javier","Jefferson","Jhon","Jhoel","Joel","Jorge","Jose","Juan","Kevin","Leonardo","Liam","Lucas","Luis","Manuel","Marco","Matias","Maximiliano","Miguel","Nicolas","Noel","Oliver","Oscar","Patrick","Piero","Rafael","Renato","Ricardo","Rodrigo","Samuel","Santiago","Sebastian","Thiago","Tomas","Valentino","Victor","Vladimir","William","Yamil","Adriana","Aileen","Aitana","Alejandra","Alessia","Amelia","Ana","Andrea","Angela","Antonella","Belen","Briana","Camila","Carla","Carolina","Catalina","Claudia","Constanza","Cristina","Daniela","Danna","Diana","Elena","Emilia","Emma","Evelyn","Fabiana","Fiorella","Flor","Gabriela","Genesis","Giuliana","Grace","Grecia","Hannah","Isabela","Isabel","Jade","Jazmin","Jimena","Karen","Kiara","Lara","Laura","Leyla","Lia","Lorena","Luciana","Luisa","Luz","Macarena","Maira","Maria","Mariana","Mariel","Marisol","Mia","Micaela","Michelle","Milagros","Natalia","Nicole","Noelia","Olivia","Paola","Paulina","Renata","Rocio","Romina","Rosa","Samantha","Sara","Sofia","Sol","Stefany","Susan","Tamara","Valentina","Valeria","Victoria","Ximena","Yamileth","Yara","Yasmin","Yolanda","Zoe"];
@@ -82,11 +82,11 @@ async function seedPart2() {
     console.log("\n8 Creando formularios...");
     const psiId = (await pool.query(`SELECT id FROM psicologos LIMIT 1`)).rows[0].id;
     const formularios = [
-      { titulo: "GAD-7 - Ansiedad", descripcion: "Test de ansiedad generalizada (MINSA)", nivel: "Primaria", seccion: null, es_validado: true, codigo_minsa: "GAD-7", activo: true },
-      { titulo: "PHQ-9 - Depresion", descripcion: "Test de depresion (MINSA)", nivel: "Primaria", seccion: null, es_validado: true, codigo_minsa: "PHQ-9", activo: true },
-      { titulo: "Ficha Socioeducativa", descripcion: "Ficha diagnostica socioeducativa completa", nivel: "Primaria", seccion: null, es_validado: false, codigo_minsa: null, activo: true },
-      { titulo: "Escala de Autoestima", descripcion: "Evaluacion de autoestima escolar", nivel: "Primaria", seccion: null, es_validado: false, codigo_minsa: null, activo: true },
-      { titulo: "Clima Escolar", descripcion: "Percepcion del clima escolar", nivel: "Primaria", seccion: null, es_validado: false, codigo_minsa: null, activo: true },
+      { titulo: "GAD-7 - Ansiedad", descripcion: "Test de ansiedad generalizada (MINSA)", nivel: "Secundaria", seccion: null, es_validado: true, codigo_minsa: "GAD-7", activo: true },
+      { titulo: "PHQ-9 - Depresion", descripcion: "Test de depresion (MINSA)", nivel: "Secundaria", seccion: null, es_validado: true, codigo_minsa: "PHQ-9", activo: true },
+      { titulo: "Ficha Socioeducativa", descripcion: "Ficha diagnostica socioeducativa completa", nivel: "Secundaria", seccion: null, es_validado: false, codigo_minsa: null, activo: true },
+      { titulo: "Escala de Autoestima", descripcion: "Evaluacion de autoestima escolar", nivel: "Secundaria", seccion: null, es_validado: false, codigo_minsa: null, activo: true },
+      { titulo: "Clima Escolar", descripcion: "Percepcion del clima escolar", nivel: "Secundaria", seccion: null, es_validado: false, codigo_minsa: null, activo: true },
     ];
     const formIds = [];
     for (const f of formularios) {

@@ -1,0 +1,104 @@
+/* Modo embed: el shell Angular aporta sidebar, topbar y panel derecho. */
+html.sat-embed body {
+  min-height: 100vh !important;
+  background: #f5f8fc !important;
+  overflow-y: auto !important;
+}
+
+html.sat-embed .sidebar,
+html.sat-embed .app-sidebar,
+html.sat-embed .sat-sidebar,
+html.sat-embed .sidebar-toggle,
+html.sat-embed .sat-sidebar-toggle,
+html.sat-embed .sat-sidebar-close,
+html.sat-embed .sat-sidebar-backdrop,
+html.sat-embed .sat-context-panel,
+html.sat-embed .right,
+html.sat-embed .topbar,
+html.sat-embed .app-topbar,
+html.sat-embed .top,
+html.sat-embed .ps-topbar,
+html.sat-embed .theme-icon {
+  display: none !important;
+}
+
+html.sat-embed body.sat-has-sidebar {
+  padding-left: 0 !important;
+}
+
+html.sat-embed .main,
+html.sat-embed .app-main {
+  width: 100% !important;
+  margin-left: 0 !important;
+  min-height: 0 !important;
+}
+
+html.sat-embed .app {
+  display: block !important;
+  min-height: 0 !important;
+}
+
+html.sat-embed .layout,
+html.sat-embed .teacher-layout {
+  display: block !important;
+  grid-template-columns: 1fr !important;
+}
+
+html.sat-embed .teacher-content {
+  width: 100% !important;
+  margin-left: 0 !important;
+}
+
+html.sat-embed .sat-page-layout {
+  display: block !important;
+  max-width: none !important;
+  grid-template-columns: 1fr !important;
+}
+
+html.sat-embed-shared .sat-page-layout {
+  padding: 0 !important;
+}
+
+/* Las páginas compartidas conservan su rejilla de escritorio aunque el iframe
+   sea más angosto que la ventana que las contiene. */
+html.sat-embed-wide.sat-embed-shared .stats {
+  grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
+}
+
+html.sat-embed-wide.sat-embed-shared .kpis {
+  grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
+}
+
+html.sat-embed-wide.sat-embed-shared .filtros {
+  grid-template-columns: 1.4fr 1fr 1fr auto !important;
+}
+
+html.sat-embed-wide.sat-embed-shared .filters {
+  grid-template-columns: 120px 1fr auto auto !important;
+}
+
+html.sat-embed-wide.sat-embed-shared .gestion-grid,
+html.sat-embed-wide.sat-embed-shared .form-grid,
+html.sat-embed-wide.sat-embed-shared .two-col,
+html.sat-embed-wide.sat-embed-shared .colegios-grid {
+  grid-template-columns: 1fr 1fr !important;
+}
+
+html.sat-embed-wide.sat-embed-shared .two-col,
+html.sat-embed-wide.sat-embed-shared .colegios-grid {
+  grid-template-columns: 1fr 1fr !important;
+}
+
+html.sat-embed-wide.sat-embed-shared .form-grid {
+  grid-template-columns: 1fr 1fr !important;
+}
+
+html.sat-embed-wide.sat-embed-shared .form-grid .full {
+  grid-column: 1 / -1 !important;
+}
+
+html.sat-embed .sat-page-layout > main.wrap {
+  max-width: none !important;
+  width: 100% !important;
+  margin: 0 !important;
+}

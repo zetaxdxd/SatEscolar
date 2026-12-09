@@ -1,0 +1,22 @@
+{
+  "/api": {
+    "target": "http://localhost:3100",
+    "secure": false,
+    "changeOrigin": true
+  },
+  "/pages": {
+    "target": "http://localhost:3100",
+    "secure": false,
+    "changeOrigin": true
+  },
+  "/css": {
+    "target": "http://localhost:3100",
+    "secure": false,
+    "changeOrigin": true
+  },
+  "/js": {
+    "target": "http://localhost:3100",
+    "secure": false,
+    "changeOrigin": true
+  }
+}

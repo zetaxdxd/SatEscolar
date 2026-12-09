@@ -4,7 +4,7 @@ set -e
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 
 echo "Levantando SAT Escolar (servicio único)..."
-echo "App + API: http://127.0.0.1:3000"
+echo "App + API: http://127.0.0.1:3100"
 echo ""
 
 cd "$ROOT_DIR"

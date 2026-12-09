@@ -1,0 +1,271 @@
+:host {
+  display: block;
+}
+
+.sat-shell {
+  min-height: 100vh;
+  background: var(--fondo);
+}
+
+.sat-shell-main {
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+  margin-left: 275px;
+}
+
+.sat-shell-topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 18px;
+  height: 76px;
+  flex: 0 0 76px;
+  padding: 14px 24px;
+  border-bottom: 1px solid var(--borde);
+  background: rgba(255, 255, 255, .94);
+  backdrop-filter: blur(8px);
+}
+
+.sat-shell-heading {
+  min-width: 0;
+}
+
+.sat-shell-heading h1 {
+  margin: 0;
+  color: var(--azul-oscuro);
+  font-size: 24px;
+  font-weight: 800;
+  line-height: 1.2;
+}
+
+.sat-shell-heading p {
+  margin: 3px 0 0;
+  color: var(--gris);
+  font-size: 13px;
+}
+
+.sat-topbar-actions {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  flex-shrink: 0;
+}
+
+.sat-shell-topbar.sat-topbar-dark {
+  border-bottom-color: #03275f;
+  background: #03275f;
+}
+
+.sat-topbar-dark .sat-shell-heading h1 {
+  overflow: hidden;
+  color: #fff;
+  font-size: 18px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sat-topbar-dark .sat-topbar-actions {
+  flex: 1 1 auto;
+  min-width: 0;
+  justify-content: flex-end;
+}
+
+.sat-topbar-links {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  max-width: 100%;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.sat-topbar-links::-webkit-scrollbar {
+  display: none;
+}
+
+.sat-topbar-links a,
+.sat-topbar-links button {
+  flex: 0 0 auto;
+  padding: 7px 10px;
+  border: 0;
+  border-radius: 8px;
+  background: rgba(255,255,255,.09);
+  color: #dbeafe;
+  font-family: inherit;
+  font-size: 12px;
+  line-height: 1.2;
+  text-decoration: none;
+  cursor: pointer;
+  transition: background .18s;
+}
+
+.sat-topbar-links a:hover,
+.sat-topbar-links button:hover {
+  background: rgba(255,255,255,.18);
+  color: #fff;
+}
+
+.sat-topbar-icon {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  border: 1px solid var(--borde);
+  border-radius: 12px;
+  background: #fff;
+  color: var(--azul);
+  box-shadow: var(--shadow);
+}
+
+.sat-topbar-icon svg {
+  width: 18px;
+  height: 18px;
+}
+
+.sat-topbar-user {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  padding: 5px 10px 5px 5px;
+  border: 1px solid var(--borde);
+  border-radius: 14px;
+  background: #fff;
+}
+
+.sat-topbar-avatar {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 11px;
+  background: linear-gradient(135deg, var(--azul), var(--azul-oscuro));
+  color: #fff;
+  font-size: 12px;
+  font-weight: 800;
+}
+
+.sat-topbar-user div {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.sat-topbar-user strong {
+  max-width: 170px;
+  overflow: hidden;
+  color: var(--text-primary);
+  font-size: 12.5px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sat-topbar-user small {
+  color: var(--gris);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: .5px;
+}
+
+.sat-shell-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 275px;
+  gap: 24px;
+  height: calc(100vh - 76px);
+  min-height: 0;
+  padding: 20px 24px 24px;
+  overflow: hidden;
+}
+
+.sat-shell-content {
+  min-width: 0;
+  min-height: 0;
+  height: 100%;
+}
+
+app-context-panel {
+  display: block;
+  min-width: 0;
+  height: 100%;
+  overflow-y: auto;
+  padding-right: 4px;
+  scrollbar-width: thin;
+  scrollbar-color: #b9c9df transparent;
+}
+
+@media (max-width: 1250px) {
+  .sat-shell-dark .sat-shell-body {
+    height: auto;
+    overflow: visible;
+  }
+
+  .sat-shell-body {
+    grid-template-columns: 1fr;
+    height: auto;
+    overflow: visible;
+  }
+
+  .sat-shell-content {
+    height: calc(100vh - 140px);
+    min-height: 620px;
+  }
+
+  app-context-panel {
+    height: auto;
+    overflow: visible;
+    padding-right: 0;
+  }
+}
+
+@media (max-width: 900px) {
+  .sat-shell-topbar.sat-topbar-dark {
+    padding-left: 66px;
+  }
+
+  .sat-topbar-dark .sat-shell-heading {
+    display: none;
+  }
+
+  .sat-shell-main {
+    margin-left: 0;
+  }
+
+  .sat-shell-topbar {
+    padding-left: 66px;
+  }
+
+  .sat-shell-heading h1 {
+    font-size: 20px;
+  }
+
+  .sat-topbar-user {
+    display: none;
+  }
+
+  .sat-shell-body {
+    padding: 16px;
+  }
+
+  .sat-shell-content {
+    height: calc(100vh - 124px);
+    min-height: 560px;
+  }
+}
+
+@media (max-width: 560px) {
+  .sat-shell-heading p {
+    display: none;
+  }
+
+  .sat-shell-topbar {
+    height: 66px;
+    flex-basis: 66px;
+  }
+
+  .sat-shell-content {
+    height: calc(100vh - 104px);
+  }
+}

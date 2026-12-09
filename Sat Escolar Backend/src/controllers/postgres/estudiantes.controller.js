@@ -6,6 +6,8 @@ const asistenciaModel = require("../../models/postgres/asistenciaModel");
 const docenteModel = require("../../models/postgres/docenteModel");
 const estudianteModel = require("../../models/postgres/estudianteModel");
 const formularioPsicologicoModel = require("../../models/postgres/formularioPsicologicoModel");
+const casoService = require("../../services/casoService");
+const notificacionService = require("../../services/notificacionService");
 const { programarRecalculoRiesgo } = require("../../utils/recalculoRiesgo");
 const { query } = require("../../config/postgres");
 const { respuestaError } = require("../../utils/respuestaError");
@@ -114,12 +116,56 @@ async function guardarRespuestasFormularioEstudiante(req, res) {
       respuestas
     });
     programarRecalculoRiesgo([estudianteId]);
-    res.status(201).json({ ok: true, total: guardadas.length, recalculo_riesgo_programado: true });
+    const alertaRiesgo = await evaluarRiesgoCuestionario(req, estudianteId);
+    res.status(201).json({
+      ok: true,
+      total: guardadas.length,
+      recalculo_riesgo_programado: true,
+      alerta_riesgo: alertaRiesgo
+    });
   } catch (error) {
     res.status(error.status || 500).json({ error: error.message });
   }
 }
 
+
+async function evaluarRiesgoCuestionario(req, estudianteId) {
+  try {
+    const formularioId = Number(req.params.id);
+    const detalle = await formularioPsicologicoModel.obtenerDetalleRespuestaPsicologia(formularioId, estudianteId);
+    if (!detalle?.evaluacion) return null;
+    const respuestas = Array.isArray(detalle.respuestas) ? detalle.respuestas : [];
+    const criticas = respuestas.filter(r => Number(r.puntaje_riesgo) >= 90);
+    const esRiesgoAlto = detalle.evaluacion.nivel === "Alto" || criticas.length > 0;
+    if (!esRiesgoAlto) return null;
+
+    const colegioId = Number(req.colegioId || req.user?.colegioId || 1);
+    const prioridad = criticas.length ? "critica" : "alta";
+    const descripcion = `Cuestionario "${detalle.formulario_titulo || "Cuestionario"}": respuestas de riesgo ${criticas.length ? "crítico" : "alto"} (promedio ${detalle.evaluacion.puntaje_promedio}/100, ${criticas.length} respuesta(s) crítica(s)). Revisar el detalle en psicología.`;
+    const { caso, reutilizado } = await casoService.crearCasoDesdeIncidencia({
+      estudianteId,
+      colegioId,
+      descripcion,
+      origen: "cuestionario",
+      prioridad,
+      plazoHoras: prioridad === "critica" ? 24 : 48
+    });
+
+    await notificacionService.notificarRoles({
+      colegioId,
+      roles: ["psicologo"],
+      tipo: "alerta_cuestionario",
+      titulo: prioridad === "critica" ? "Respuestas críticas en cuestionario" : "Respuestas de riesgo alto en cuestionario",
+      mensaje: `${detalle.nombres || "Un estudiante"} ${detalle.apellidos || ""} registró respuestas de riesgo ${prioridad === "critica" ? "crítico" : "alto"}. Caso ${caso.codigo}.`,
+      casoId: caso.id
+    }).catch(() => {});
+
+    return { caso_id: caso.id, codigo: caso.codigo, prioridad };
+  } catch (error) {
+    console.error("No se pudo generar la alerta del cuestionario:", error.message);
+    return null;
+  }
+}
 
 async function listarHistorialFormulariosEstudiante(req, res) {
   try {

@@ -51,6 +51,7 @@ async function listarEstudiantes(filtros = {}) {
         s.nivel,
         s.grado,
         s.letra,
+        s.colegio_id,
         s.nombre AS seccion
       FROM estudiantes e
       JOIN secciones s ON s.id = e.seccion_id
@@ -70,6 +71,7 @@ async function obtenerEstudiantePorId(id) {
         s.nivel,
         s.grado,
         s.letra,
+        s.colegio_id,
         s.nombre AS seccion
       FROM estudiantes e
       JOIN secciones s ON s.id = e.seccion_id
@@ -88,6 +90,7 @@ async function buscarEstudiantePorCorreo(correo) {
         s.nivel,
         s.grado,
         s.letra,
+        s.colegio_id,
         s.nombre AS seccion
       FROM estudiantes e
       JOIN secciones s ON s.id = e.seccion_id

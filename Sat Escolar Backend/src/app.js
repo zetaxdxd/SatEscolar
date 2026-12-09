@@ -10,6 +10,7 @@ const estudianteRoutes = require("./routes/estudianteRoutes");
 const postgresRoutes   = require("./routes/postgres");
 const adminRoutes      = require("./routes/adminRoutes");
 const verificationRoutes = require("./routes/verificationRoutes");
+const publicRoutes = require("./routes/publicRoutes");
 
 const app = express();
 
@@ -42,6 +43,7 @@ app.use("/api/auth", limiteAuth);
 app.use(express.json({ limit: "10mb" })); // Permitir fotos en base64
 
 app.use("/api/auth",        authRoutes);
+app.use("/api/public",      publicRoutes);
 app.use("/api/estudiantes", estudianteRoutes);
 app.use("/api/postgres",    postgresRoutes);
 app.use("/api/admin",       adminRoutes);
@@ -53,6 +55,9 @@ app.get("/api/ping", (req, res) => res.json({ ok: true, mensaje: "SAT Escolar AP
 
 // Frontend estático (despliegue de servicio único: misma origen que el API)
 const frontendDir = path.join(__dirname, "..", "..", "Sat Escolar Frontend");
+app.get("/alerta-docente/:slug", (req, res) => {
+  res.sendFile(path.join(frontendDir, "pages", "alerta-docente.html"));
+});
 app.use(express.static(frontendDir, { maxAge: 0, etag: false, lastModified: false }));
 
 module.exports = app;

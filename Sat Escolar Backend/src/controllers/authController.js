@@ -27,6 +27,14 @@ async function login(req, res) {
         username: usuarioSistema.username,
         psychologistId: usuarioSistema.psicologo_id || null,
         psychologistCode: usuarioSistema.psicologo_codigo || null,
+        colegioId: usuarioSistema.colegio_id || 1,
+        colegioSlug: usuarioSistema.colegio_slug || null,
+        colegioNombre: usuarioSistema.colegio_nombre || null,
+        debeCambiarPassword: usuarioSistema.debe_cambiar_password,
+        esAdministradorSistema: Boolean(usuarioSistema.es_administrador_sistema),
+        puedeGestionarCasos: Boolean(usuarioSistema.puede_gestionar_casos),
+        puedeVerReportes: Boolean(usuarioSistema.puede_ver_reportes),
+        esResponsableToe: Boolean(usuarioSistema.es_responsable_toe),
         authSource: "postgres"
       };
       const token = jwt.sign(payload, SECRET, { expiresIn: "30d" });
@@ -46,6 +54,7 @@ async function login(req, res) {
         email: docente.correo,
         username: docente.correo,
         authSource: "postgres",
+        colegioId: docente.colegio_id || 1,
         debeCambiarPassword: docente.debe_cambiar_password,
         esTutor: Boolean(docente.es_tutor)
       };
@@ -72,6 +81,7 @@ async function login(req, res) {
         grado: estudiante.grado,
         seccion: estudiante.letra,
         correo: estudiante.correo,
+        colegioId: estudiante.colegio_id || 1,
         authSource: "postgres"
       };
       const token = jwt.sign(payload, SECRET, { expiresIn: "30d" });

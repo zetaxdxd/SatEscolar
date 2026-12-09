@@ -8,26 +8,24 @@ const YEAR = 2026;
 const DEMO_PASSWORD = "123456";
 const DIRECTOR_PASSWORD = "Ofelia2026*";
 const PSYCHOLOGIST_PASSWORD = "Psicologo123!";
+const INTERN_PASSWORD = "Practicante123!";
 
 const SECCIONES = [
-  { nivel: "Primaria", grado: "1ro", letra: "A", diaTutoria: 1, estudiantes: 21 },
-  { nivel: "Primaria", grado: "1ro", letra: "B", diaTutoria: 2, estudiantes: 21 },
-  { nivel: "Primaria", grado: "1ro", letra: "C", diaTutoria: 3, estudiantes: 21 },
-  { nivel: "Primaria", grado: "1ro", letra: "D", diaTutoria: 4, estudiantes: 21 },
-  { nivel: "Primaria", grado: "2do", letra: "A", diaTutoria: 1, estudiantes: 21 },
-  { nivel: "Primaria", grado: "2do", letra: "B", diaTutoria: 2, estudiantes: 21 },
-  { nivel: "Primaria", grado: "2do", letra: "C", diaTutoria: 3, estudiantes: 21 },
-  { nivel: "Primaria", grado: "2do", letra: "D", diaTutoria: 4, estudiantes: 21 },
-  { nivel: "Primaria", grado: "3ro", letra: "A", diaTutoria: 1, estudiantes: 21 },
-  { nivel: "Primaria", grado: "3ro", letra: "B", diaTutoria: 2, estudiantes: 21 },
-  { nivel: "Primaria", grado: "3ro", letra: "C", diaTutoria: 3, estudiantes: 21 },
-  { nivel: "Primaria", grado: "4to", letra: "A", diaTutoria: 1, estudiantes: 21 },
-  { nivel: "Primaria", grado: "4to", letra: "B", diaTutoria: 2, estudiantes: 21 },
-  { nivel: "Primaria", grado: "4to", letra: "C", diaTutoria: 3, estudiantes: 21 },
-  { nivel: "Primaria", grado: "5to", letra: "A", diaTutoria: 1, estudiantes: 21 },
-  { nivel: "Primaria", grado: "5to", letra: "B", diaTutoria: 2, estudiantes: 21 },
-  { nivel: "Secundaria", grado: "4to", letra: "F", diaTutoria: 5, estudiantes: 0 },
-  { nivel: "Secundaria", grado: "5to", letra: "A", diaTutoria: 5, estudiantes: 0 },
+  { nivel: "Secundaria", grado: "1ro", letra: "A", diaTutoria: 1, estudiantes: 20 },
+  { nivel: "Secundaria", grado: "1ro", letra: "B", diaTutoria: 2, estudiantes: 20 },
+  { nivel: "Secundaria", grado: "1ro", letra: "C", diaTutoria: 3, estudiantes: 20 },
+  { nivel: "Secundaria", grado: "2do", letra: "A", diaTutoria: 4, estudiantes: 20 },
+  { nivel: "Secundaria", grado: "2do", letra: "B", diaTutoria: 5, estudiantes: 20 },
+  { nivel: "Secundaria", grado: "2do", letra: "C", diaTutoria: 1, estudiantes: 20 },
+  { nivel: "Secundaria", grado: "3ro", letra: "A", diaTutoria: 2, estudiantes: 20 },
+  { nivel: "Secundaria", grado: "3ro", letra: "B", diaTutoria: 3, estudiantes: 20 },
+  { nivel: "Secundaria", grado: "3ro", letra: "C", diaTutoria: 4, estudiantes: 20 },
+  { nivel: "Secundaria", grado: "4to", letra: "A", diaTutoria: 5, estudiantes: 20 },
+  { nivel: "Secundaria", grado: "4to", letra: "B", diaTutoria: 1, estudiantes: 20 },
+  { nivel: "Secundaria", grado: "4to", letra: "C", diaTutoria: 2, estudiantes: 20 },
+  { nivel: "Secundaria", grado: "5to", letra: "A", diaTutoria: 3, estudiantes: 20 },
+  { nivel: "Secundaria", grado: "5to", letra: "B", diaTutoria: 4, estudiantes: 20 },
+  { nivel: "Secundaria", grado: "5to", letra: "C", diaTutoria: 5, estudiantes: 20 },
 ];
 
 const TUTORES = [
@@ -46,7 +44,14 @@ const TUTORES = [
   { nombres: "Maria Rogelia", apellidos: "Vela Mego", correo: "maria.vela@ofelia.edu.pe" },
   { nombres: "Weider", apellidos: "Viena Flores", correo: "weider.viena@ofelia.edu.pe" },
   { nombres: "Eudes Guillermo", apellidos: "Paredes Torres", correo: "eudes.paredes@ofelia.edu.pe" },
-  { nombres: "Cesar Felix", apellidos: "Cabanillas Becerra", correo: "cesar.cabanillas@ofelia.edu.pe" },
+];
+
+const DOCENTES_NORMALES = [
+  { nombres: "Rosa Elena", apellidos: "Mendoza Rios", correo: "rosa.mendoza@ofelia.edu.pe", asignaturas: ["MAT"] },
+  { nombres: "Luis Alberto", apellidos: "Paredes Salas", correo: "luis.paredes@ofelia.edu.pe", asignaturas: ["COM"] },
+  { nombres: "Diana Carolina", apellidos: "Vargas Leon", correo: "diana.vargas@ofelia.edu.pe", asignaturas: ["CYT", "CCSS"] },
+  { nombres: "Jorge Miguel", apellidos: "Salazar Ortiz", correo: "jorge.salazar@ofelia.edu.pe", asignaturas: ["ING", "DPCC"] },
+  { nombres: "Paola Andrea", apellidos: "Castro Ruiz", correo: "paola.castro@ofelia.edu.pe", asignaturas: ["EF", "ARTE", "REL"] },
 ];
 
 const ASIGNATURAS = [
@@ -338,7 +343,7 @@ async function truncateAll(client) {
     "casos_seguimiento", "seguimientos_psicopedagogicos",
     "alertas_riesgo", "evaluaciones_riesgo_estudiante", "evaluaciones_riesgo",
     "reportes_anonimos", "reporte_archivos", "mensajes_anonimos",
-    "codigos_verificacion", "verification_codes", "pending_registrations",
+    "notificaciones", "codigos_verificacion", "verification_codes", "pending_registrations",
     "auditoria_accesos", "tests_personalizados", "evaluaciones_anuales",
     "evaluacion_anual_respuestas", "predicciones_ia",
   ];
@@ -437,19 +442,34 @@ async function main() {
     );
     const psicologoUserId = psiUser.rows[0].id;
     const psi = await client.query(
-      `INSERT INTO psicologos (usuario_id, nombres, apellidos, codigo, activo)
-       VALUES ($1, 'Carlos', 'Pineda Torres', 'PSI-0001', TRUE)
+      `INSERT INTO psicologos (usuario_id, nombres, apellidos, codigo, activo, tipo, correo)
+       VALUES ($1, 'Carlos', 'Pineda Torres', 'PSI-0001', TRUE, 'nombrado', 'carlos.pineda@ofelia.edu.pe')
        RETURNING id`,
       [psicologoUserId]
     );
     const psicologoId = psi.rows[0].id;
 
+    const internUser = await client.query(
+      `INSERT INTO usuarios (username, correo, password_hash, rol, activo, nombres, apellidos)
+       VALUES ('practicante.psi', 'practicante.psi@ofelia.edu.pe', $1, 'psicologo', TRUE, 'Valeria', 'Salazar Rios')
+       RETURNING id`,
+      [bcrypt.hashSync(INTERN_PASSWORD, 10)]
+    );
+    const practicanteUserId = internUser.rows[0].id;
+    const internPsi = await client.query(
+      `INSERT INTO psicologos (usuario_id, nombres, apellidos, codigo, activo, tipo, correo)
+       VALUES ($1, 'Valeria', 'Salazar Rios', 'PSI-0002', TRUE, 'practicante', 'practicante.psi@ofelia.edu.pe')
+       RETURNING id`,
+      [practicanteUserId]
+    );
+    const psicologoPracticanteId = internPsi.rows[0].id;
+
     const seccionIds = [];
     for (const seccion of SECCIONES) {
       const result = await client.query(
-        `INSERT INTO secciones (nivel, grado, letra, dia_tutoria)
-         VALUES ($1, $2, $3, $4)
-         ON CONFLICT (nivel, grado, letra)
+        `INSERT INTO secciones (colegio_id, nivel, grado, letra, dia_tutoria)
+         VALUES (1, $1, $2, $3, $4)
+         ON CONFLICT (colegio_id, nivel, grado, letra)
          DO UPDATE SET dia_tutoria = EXCLUDED.dia_tutoria
          RETURNING id`,
         [seccion.nivel, seccion.grado, seccion.letra, seccion.diaTutoria]
@@ -564,6 +584,41 @@ async function main() {
       );
     }
     console.log(`Docentes tutores: ${tutores.length}`);
+
+    const docentesNormales = [];
+    for (const docente of DOCENTES_NORMALES) {
+      const result = await client.query(
+        `INSERT INTO docentes (user_id, nombres, apellidos, correo, password_hash, debe_cambiar_password, es_tutor, activo)
+         VALUES (NULL, $1, $2, $3, $4, FALSE, FALSE, TRUE)
+         RETURNING id`,
+        [docente.nombres, docente.apellidos, docente.correo.toLowerCase(), hashDocente]
+      );
+      const docenteId = result.rows[0].id;
+      docentesNormales.push({ ...docente, docenteId });
+
+      const filasSeccion = [];
+      const filasAsignatura = [];
+      for (const seccionId of seccionIds) {
+        filasSeccion.push([docenteId, seccionId]);
+        for (const codigo of docente.asignaturas) {
+          const asignatura = asignaturas.find((a) => a.codigo === codigo);
+          if (asignatura) filasAsignatura.push([docenteId, asignatura.id, seccionId]);
+        }
+      }
+      await insertMany(
+        client,
+        "docente_secciones",
+        ["docente_id", "seccion_id"],
+        filasSeccion
+      );
+      await insertMany(
+        client,
+        "docente_asignaturas_secciones",
+        ["docente_id", "asignatura_id", "seccion_id"],
+        filasAsignatura
+      );
+    }
+    console.log(`Docentes normales: ${docentesNormales.length}`);
 
     const docentePorSeccion = new Map(tutores.map((t) => [t.seccionId, t.docenteId]));
 
@@ -913,7 +968,7 @@ async function main() {
       const result = await client.query(
         `INSERT INTO formularios_psicologicos
           (titulo, descripcion, nivel, grado, seccion, creado_por, activo, es_validado, codigo_minsa)
-         VALUES ($1, $2, 'Primaria', NULL, NULL, $3, TRUE, $4, $5)
+         VALUES ($1, $2, 'Secundaria', NULL, NULL, $3, TRUE, $4, $5)
          RETURNING id`,
         [formulario.titulo, formulario.descripcion, psicologoUserId, formulario.esValidado, formulario.codigoMinsa]
       );
@@ -1123,6 +1178,7 @@ async function main() {
     for (let i = 0; i < Math.min(7, estudiantesAltos.length); i += 1) {
       const estudiante = estudiantesAltos[i];
       const critico = Boolean(estudiante.critical);
+      const psicologoAsignado = i % 2 === 0 ? psicologoId : psicologoPracticanteId;
       const result = await client.query(
         `INSERT INTO casos_seguimiento
           (estudiante_id, psicologo_id, estado, nivel_prioridad, fecha_creacion, fecha_actualizacion, estado_caso)
@@ -1130,12 +1186,12 @@ async function main() {
          RETURNING id`,
         [
           estudiante.id,
-          psicologoId,
+          psicologoAsignado,
           critico ? "abierto" : "en_seguimiento",
           critico ? "critica" : "alta",
         ]
       );
-      casos.push({ id: result.rows[0].id, estudiante });
+      casos.push({ id: result.rows[0].id, estudiante, psicologoId: psicologoAsignado });
 
       await client.query(
         `INSERT INTO seguimientos_psicopedagogicos
@@ -1144,7 +1200,7 @@ async function main() {
         [
           result.rows[0].id,
           estudiante.id,
-          psicologoId,
+          psicologoAsignado,
           "Entrevista inicial",
           "Se realizó la entrevista inicial y se identificaron factores de riesgo familiares y escolares.",
           "El estudiante se compromete a asistir con regularidad y el tutor hará seguimiento semanal.",
@@ -1153,6 +1209,35 @@ async function main() {
       );
     }
     console.log(`Casos de seguimiento: ${casos.length}`);
+
+    const filasNotificaciones = [];
+    for (const caso of casos) {
+      const psicologoUserIdCaso = caso.psicologoId === psicologoPracticanteId ? practicanteUserId : psicologoUserId;
+      filasNotificaciones.push([
+        1,
+        psicologoUserIdCaso,
+        caso.estudiante.id,
+        "caso_asignado",
+        "Nuevo caso asignado",
+        `Se asignó el caso de ${caso.estudiante.nombres} ${caso.estudiante.apellidos} para atención psicopedagógica.`,
+        caso.id,
+      ]);
+      filasNotificaciones.push([
+        1,
+        directorUserId,
+        caso.estudiante.id,
+        "caso_derivado",
+        "Caso derivado a psicología",
+        `El caso de ${caso.estudiante.nombres} ${caso.estudiante.apellidos} fue derivado al servicio de psicología.`,
+        caso.id,
+      ]);
+    }
+    await insertMany(
+      client,
+      "notificaciones",
+      ["colegio_id", "usuario_id", "estudiante_id", "tipo", "titulo", "mensaje", "caso_id"],
+      filasNotificaciones
+    );
 
     const filasDerivaciones = [];
     for (let i = 0; i < Math.min(5, estudiantesAltos.length); i += 1) {
@@ -1259,7 +1344,7 @@ async function main() {
         temasCharlas[i],
         "Prevención y promoción del bienestar socioemocional",
         "Se realizó una charla participativa con dinámicas grupales y espacio de preguntas.",
-        21 + (i % 3),
+        20 + (i % 3),
         psicologoId,
         psicologoUserId,
       ]);
@@ -1293,6 +1378,9 @@ async function main() {
       `SELECT
          (SELECT COUNT(*) FROM estudiantes)::int AS estudiantes,
          (SELECT COUNT(*) FROM docentes)::int AS docentes,
+         (SELECT COUNT(*) FROM docentes WHERE es_tutor = TRUE)::int AS tutores,
+         (SELECT COUNT(*) FROM docentes WHERE es_tutor = FALSE)::int AS docentes_normales,
+         (SELECT COUNT(*) FROM psicologos)::int AS psicologos,
          (SELECT COUNT(*) FROM secciones)::int AS secciones,
          (SELECT COUNT(*) FROM formularios_psicologicos)::int AS formularios,
          (SELECT COUNT(*) FROM formulario_respuestas)::int AS respuestas,
@@ -1310,7 +1398,9 @@ async function main() {
     console.log("Accesos de demostración:");
     console.log(`  Director:    director@ofelia.edu.pe / ${DIRECTOR_PASSWORD} (usuario: directora)`);
     console.log(`  Psicólogo:   carlos.pineda@ofelia.edu.pe / ${PSYCHOLOGIST_PASSWORD} (usuario: carlos.pineda)`);
+    console.log(`  Practicante: practicante.psi@ofelia.edu.pe / ${INTERN_PASSWORD} (usuario: practicante.psi)`);
     console.log(`  Tutor:       gilma.torres@ofelia.edu.pe / ${DEMO_PASSWORD}`);
+    console.log(`  Docente:     rosa.mendoza@ofelia.edu.pe / ${DEMO_PASSWORD}`);
     console.log(`  Estudiante:  est.1ro.a.0@ofelia.edu.pe / ${DEMO_PASSWORD}`);
   } catch (error) {
     try {
