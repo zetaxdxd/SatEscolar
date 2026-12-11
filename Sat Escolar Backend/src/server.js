@@ -261,12 +261,12 @@ async function initDatabase() {
   } catch (_) {}
 }
 
-// Carga los datos de demostración solo si la base está vacía (sin colegios).
+// Carga los datos de demostración solo si la base está vacía (sin estudiantes).
 // Se puede desactivar con SEED_DEMO=false. No borra datos existentes.
 async function seedDemoIfEmpty() {
   if (process.env.SEED_DEMO === "false") return;
   try {
-    const res = await query("SELECT COUNT(*)::int AS total FROM colegios");
+    const res = await query("SELECT COUNT(*)::int AS total FROM estudiantes");
     if ((res.rows[0]?.total ?? 0) > 0) return;
 
     console.log("🌱 Base vacía: cargando datos de prueba (seedDemo)...");
