@@ -3,7 +3,7 @@ services:
     name: sat-escolar-backend
     env: node
     rootDir: Sat Escolar Backend
-    buildCommand: npm install && npm --prefix "../Sat Escolar Angular" install && npm --prefix "../Sat Escolar Angular" run build
+    buildCommand: npm install
     startCommand: npm start
     envVars:
       - key: NODE_ENV
@@ -28,9 +28,10 @@ services:
 
 # Notas:
 # - El backend (Sat Escolar Backend) sirve el build de Angular
-#   (Sat Escolar Angular/dist/sat-escolar-angular/browser) vía express.static,
-#   por lo que no hace falta un servicio separado de frontend en Render.
-#   El buildCommand compila Angular antes de desplegar.
+#   (Sat Escolar Angular/dist/sat-escolar-angular/browser) vía express.static.
+#   El dist compilado se versiona en el repo para que Render no tenga que
+#   compilar Angular. Si cambias el frontend, ejecuta:
+#   npm run angular:build   y commitea el dist actualizado.
 # - La DB de Render está suspendida: el despliegue subirá, pero el login y
 #   los datos no funcionarán hasta que la reactives. Mientras tanto, en local
 #   funciona en http://127.0.0.1:3100 con el seed completo ya cargado.
