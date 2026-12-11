@@ -1,0 +1,78 @@
+<div class="sat-delta-page sat-notificaciones-page">
+  <section class="sat-delta-panel">
+    <div class="sat-delta-head">
+      <h2>
+        Bandeja interna
+        @if (noLeidas() > 0) {
+          <span class="sat-delta-count">{{ noLeidas() }}</span>
+        }
+      </h2>
+      <div class="sat-delta-actions">
+        <button type="button" class="sat-delta-btn sat-delta-btn-light" (click)="toggleFiltro()">
+          {{ showAll() ? 'Mostrar solo no leídas' : 'Ver todas' }}
+        </button>
+        <button
+          type="button"
+          class="sat-delta-btn sat-delta-btn-primary"
+          [disabled]="saving() || noLeidas() === 0"
+          (click)="marcarTodas()"
+        >
+          Marcar todas leídas
+        </button>
+      </div>
+    </div>
+
+    @if (loading()) {
+      <div class="sat-delta-empty">Cargando notificaciones...</div>
+    } @else if (error()) {
+      <div class="sat-delta-empty sat-delta-empty-error">{{ error() }}</div>
+    } @else if (!notificaciones().length) {
+      <div class="sat-delta-empty">
+        {{ showAll() ? 'No hay notificaciones.' : 'No tienes notificaciones pendientes.' }}
+      </div>
+    } @else {
+      <div class="sat-notif-list">
+        @for (notificacion of visibles(); track notificacion.id) {
+          <article class="sat-notif-item" [class.sat-notif-unread]="!notificacion.leida">
+            <div class="sat-notif-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9" />
+                <path d="M10.3 21a1.94 1.94 0 0 0 3.4 0" />
+              </svg>
+            </div>
+            <div class="sat-notif-body">
+              <div class="sat-notif-top">
+                <div>
+                  <span class="sat-notif-type">{{ tipoEtiqueta(notificacion.tipo) }}</span>
+                  <strong>{{ notificacion.titulo || 'Notificación' }}</strong>
+                </div>
+                <time>{{ fecha(notificacion.created_at) }}</time>
+              </div>
+              <p>{{ notificacion.mensaje || '' }}</p>
+              @if (notificacion.leida) {
+                <span class="sat-notif-read">Leída</span>
+              } @else {
+                <button
+                  type="button"
+                  class="sat-delta-btn sat-delta-btn-light sat-notif-action"
+                  [disabled]="saving()"
+                  (click)="marcarLeida(notificacion.id)"
+                >
+                  Marcar como leída
+                </button>
+              }
+            </div>
+          </article>
+        }
+      </div>
+
+      @if (restantes() > 0) {
+        <div class="sat-delta-more">
+          <button type="button" class="sat-delta-btn sat-delta-btn-light" (click)="verMas()">
+            Ver más ({{ restantes() }})
+          </button>
+        </div>
+      }
+    }
+  </section>
+</div>

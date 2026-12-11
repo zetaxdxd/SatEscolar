@@ -1,0 +1,502 @@
+<section class="sat-panel-page sat-director-page">
+  <header class="sat-panel-head">
+    <div>
+      <p class="sat-panel-eyebrow">PANEL DE DIRECCIÓN</p>
+      <h1>Panel de dirección</h1>
+      <p>Administra al personal, las secciones y la información institucional.</p>
+    </div>
+  </header>
+
+  @if (notice()) {
+    <div class="sat-panel-notice sat-panel-notice--ok">{{ notice() }}</div>
+  }
+  @if (error()) {
+    <div class="sat-panel-notice sat-panel-notice--error">{{ error() }}</div>
+  }
+
+  @if (loading()) {
+    <div class="sat-panel-loading">Cargando panel de dirección…</div>
+  } @else {
+    @switch (section()) {
+      @case ('dir-inicio') {
+        <div class="sat-panel-kpis">
+          <article class="sat-panel-kpi">
+            <span>Docentes</span>
+            <strong>{{ stats().docentes }}</strong>
+            <small>Personal registrado</small>
+          </article>
+          <article class="sat-panel-kpi sat-panel-kpi--green">
+            <span>Estudiantes</span>
+            <strong>{{ stats().estudiantes }}</strong>
+            <small>Matrícula activa e inactiva</small>
+          </article>
+          <article class="sat-panel-kpi sat-panel-kpi--amber">
+            <span>Secciones</span>
+            <strong>{{ stats().secciones }}</strong>
+            <small>Salones registrados</small>
+          </article>
+          <article class="sat-panel-kpi sat-panel-kpi--red">
+            <span>Alertas pendientes</span>
+            <strong>{{ stats().alertas }}</strong>
+            <small>Requieren revisión</small>
+          </article>
+        </div>
+        <article class="sat-panel-card">
+          <h2>Bienvenida</h2>
+          <p class="sat-director-welcome">
+            Hola, {{ auth.user()?.fullName || 'director' }}. Desde aquí puedes registrar docentes y psicólogos,
+            revisar la matrícula por sección y auditar accesos a información sensible.
+          </p>
+        </article>
+      }
+
+      @case ('dir-docentes') {
+        <div class="sat-director-docentes-layout">
+          <div>
+            <article class="sat-panel-card">
+              <div class="sat-panel-card-head">
+                <div>
+                  <h2>Registrar docente</h2>
+                  <p>El docente recibirá un código de verificación en su correo.</p>
+                </div>
+              </div>
+              <form class="sat-panel-form" (ngSubmit)="solicitarCodigoDocente()">
+                <div class="sat-panel-form-row">
+                  <label>
+                    <span>Nombres</span>
+                    <input type="text" [(ngModel)]="docente.nombres" name="docenteNombres" placeholder="Rosa" />
+                  </label>
+                  <label>
+                    <span>Apellidos</span>
+                    <input type="text" [(ngModel)]="docente.apellidos" name="docenteApellidos" placeholder="Campos Díaz" />
+                  </label>
+                </div>
+                <label>
+                  <span>Correo</span>
+                  <input type="email" [(ngModel)]="docente.correo" name="docenteCorreo" placeholder="rosa.campos@ofelia.edu.pe" />
+                </label>
+                <div class="sat-panel-form-row">
+                  <label>
+                    <span>Contraseña</span>
+                    <input type="password" [(ngModel)]="docente.password" name="docentePassword" placeholder="Mín. 8, mayúscula, minúscula y número" />
+                  </label>
+                  <label>
+                    <span>Confirmar contraseña</span>
+                    <input type="password" [(ngModel)]="docente.confirm" name="docenteConfirm" placeholder="Repite la contraseña" />
+                  </label>
+                </div>
+                <label class="sat-panel-check">
+                  <input type="checkbox" [(ngModel)]="docente.esTutor" name="docenteTutor" />
+                  <span>Docente tutor (puede registrar estudiantes)</span>
+                </label>
+
+                <div class="sat-director-course-form">
+                  <label>
+                    <span>Sección</span>
+                    <select [(ngModel)]="docente.seccionId" name="docenteSeccion">
+                      <option value="">Seleccionar</option>
+                      @for (seccion of secciones(); track seccion.id) {
+                        <option [value]="seccion.id">{{ nombreSeccion(seccion) }}</option>
+                      }
+                    </select>
+                  </label>
+                  <label>
+                    <span>Curso</span>
+                    <input type="text" [(ngModel)]="docente.curso" name="docenteCurso" placeholder="Matemática" />
+                  </label>
+                  <button type="button" class="sat-panel-btn sat-panel-btn--ghost" (click)="agregarCurso()">Agregar curso</button>
+                </div>
+
+                @if (cursosDocente().length) {
+                  <div class="sat-director-course-list">
+                    @for (curso of cursosDocente(); track curso.seccionId; let index = $index) {
+                      <div class="sat-director-course-chip">
+                        <div>
+                          <strong>{{ curso.seccionTexto }}</strong>
+                          <span>{{ curso.nombres.join(', ') }}</span>
+                        </div>
+                        <button type="button" class="sat-panel-btn sat-panel-btn--small sat-panel-btn--danger" (click)="quitarCurso(index)">Quitar</button>
+                      </div>
+                    }
+                  </div>
+                }
+
+                @if (docenteOtp()) {
+                  <div class="sat-panel-code-box">
+                    <p>Código enviado a <b>{{ docenteCorreo() }}</b>.</p>
+                    @if (docenteCodigoDemo()) {
+                      <small>Código de prueba: <b>{{ docenteCodigoDemo() }}</b></small>
+                    }
+                    <div class="sat-director-code-row">
+                      <input type="text" [(ngModel)]="docenteCodigo" name="docenteCodigo" maxlength="6" placeholder="6 dígitos" />
+                      <button type="button" class="sat-panel-btn" [disabled]="saving()" (click)="verificarDocente()">Verificar y crear</button>
+                    </div>
+                  </div>
+                }
+
+                <div class="sat-panel-inline-actions">
+                  <button type="submit" class="sat-panel-btn" [disabled]="saving()">Enviar código al correo</button>
+                </div>
+              </form>
+            </article>
+
+            <article class="sat-panel-card">
+              <div class="sat-panel-card-head">
+                <div>
+                  <h2>Docentes registrados</h2>
+                  <p>{{ docentes().length }} docentes en el colegio.</p>
+                </div>
+              </div>
+              @if (docentes().length) {
+                <div class="sat-panel-table-wrap">
+                  <table class="sat-panel-table">
+                    <thead>
+                      <tr>
+                        <th>Docente</th>
+                        <th>Correo</th>
+                        <th>Tutor</th>
+                        <th>Secciones / Cursos</th>
+                        <th>Acciones</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      @for (docente of docentes(); track docente.id) {
+                        <tr>
+                          <td><b>{{ nombreDocente(docente) }}</b></td>
+                          <td>{{ docente.correo || '—' }}</td>
+                          <td>
+                            <span class="sat-panel-chip" [class.sat-panel-chip--amber]="docente.es_tutor">
+                              {{ docente.es_tutor ? 'Tutor' : 'No' }}
+                            </span>
+                          </td>
+                          <td>
+                            @for (seccion of docente.secciones ?? []; track seccion.seccion_id) {
+                              <div class="sat-director-cell-line">
+                                {{ seccion.seccion || ('Sección ' + seccion.seccion_id) }}
+                                @if (seccion.asignaturas?.length) {
+                                  <small> — {{ nombresAsignaturas(seccion) }}</small>
+                                }
+                              </div>
+                            } @empty {
+                              —
+                            }
+                          </td>
+                          <td>
+                            <div class="sat-panel-inline-actions">
+                              <button type="button" class="sat-panel-btn sat-panel-btn--small sat-panel-btn--ghost" (click)="resetearPassword(docente)">Contraseña</button>
+                              <button type="button" class="sat-panel-btn sat-panel-btn--small sat-panel-btn--ghost" (click)="cambiarTutor(docente)">
+                                {{ docente.es_tutor ? 'Quitar tutor' : 'Hacer tutor' }}
+                              </button>
+                              <button type="button" class="sat-panel-btn sat-panel-btn--small sat-panel-btn--danger" (click)="eliminarDocente(docente)">Eliminar</button>
+                            </div>
+                          </td>
+                        </tr>
+                      }
+                    </tbody>
+                  </table>
+                </div>
+              } @else {
+                <p class="sat-panel-empty">Sin docentes registrados.</p>
+              }
+            </article>
+          </div>
+
+          <div>
+            <article class="sat-panel-card">
+              <div class="sat-panel-card-head">
+                <div>
+                  <h2>Días de tutoría</h2>
+                  <p>Asigna el día de tutoría de cada salón.</p>
+                </div>
+              </div>
+              <div class="sat-director-days">
+                @for (seccion of secciones(); track seccion.id) {
+                  <label class="sat-director-day">
+                    <span>{{ nombreSeccion(seccion) }}</span>
+                    <select [ngModel]="seccion.dia_tutoria ?? ''" (ngModelChange)="guardarDiaTutoria(seccion, $event)" [name]="'dia-' + seccion.id">
+                      @for (dia of dias; track dia.value) {
+                        <option [ngValue]="dia.value">{{ dia.label }}</option>
+                      }
+                    </select>
+                  </label>
+                } @empty {
+                  <p class="sat-panel-empty">No hay secciones registradas.</p>
+                }
+              </div>
+            </article>
+          </div>
+        </div>
+      }
+
+      @case ('dir-psicologos') {
+        <div class="sat-panel-two-col">
+          <article class="sat-panel-card">
+            <div class="sat-panel-card-head">
+              <div>
+                <h2>Registrar psicólogo</h2>
+                <p>El acceso se activa tras verificar el correo.</p>
+              </div>
+            </div>
+            <form class="sat-panel-form" (ngSubmit)="solicitarCodigoPsicologo()">
+              <div class="sat-panel-form-row">
+                <label>
+                  <span>Nombres</span>
+                  <input type="text" [(ngModel)]="psicologo.nombres" name="psiNombres" placeholder="Carlos" />
+                </label>
+                <label>
+                  <span>Apellidos</span>
+                  <input type="text" [(ngModel)]="psicologo.apellidos" name="psiApellidos" placeholder="Pineda Torres" />
+                </label>
+              </div>
+              <label>
+                <span>Correo</span>
+                <input type="email" [(ngModel)]="psicologo.correo" name="psiCorreo" placeholder="carlos.pineda@ofelia.edu.pe" />
+              </label>
+              <div class="sat-panel-form-row">
+                <label>
+                  <span>Contraseña</span>
+                  <input type="password" [(ngModel)]="psicologo.password" name="psiPassword" />
+                </label>
+                <label>
+                  <span>Confirmar contraseña</span>
+                  <input type="password" [(ngModel)]="psicologo.confirm" name="psiConfirm" />
+                </label>
+              </div>
+
+              @if (psicologoOtp()) {
+                <div class="sat-panel-code-box">
+                  <p>Código enviado a <b>{{ psicologoCorreo() }}</b>.</p>
+                  @if (psicologoCodigoDemo()) {
+                    <small>Código de prueba: <b>{{ psicologoCodigoDemo() }}</b></small>
+                  }
+                  <div class="sat-director-code-row">
+                    <input type="text" [(ngModel)]="psicologicoCodigo" name="psiCodigo" maxlength="6" placeholder="6 dígitos" />
+                    <button type="button" class="sat-panel-btn" [disabled]="saving()" (click)="verificarPsicologo()">Verificar y crear</button>
+                  </div>
+                </div>
+              }
+
+              <button type="submit" class="sat-panel-btn" [disabled]="saving()">Enviar código al correo</button>
+            </form>
+          </article>
+
+          <article class="sat-panel-card">
+            <div class="sat-panel-card-head">
+              <div>
+                <h2>Psicólogos registrados</h2>
+                <p>{{ psicologos().length }} profesionales activos.</p>
+              </div>
+            </div>
+            @if (psicologos().length) {
+              <div class="sat-panel-table-wrap">
+                <table class="sat-panel-table">
+                  <thead>
+                    <tr>
+                      <th>Psicólogo</th>
+                      <th>Correo</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    @for (psicologo of psicologos(); track psicologo.id) {
+                      <tr>
+                        <td><b>{{ psicologo.nombres }} {{ psicologo.apellidos }}</b></td>
+                        <td>{{ psicologo.correo || '—' }}</td>
+                      </tr>
+                    }
+                  </tbody>
+                </table>
+              </div>
+            } @else {
+              <p class="sat-panel-empty">Sin psicólogos registrados.</p>
+            }
+          </article>
+        </div>
+      }
+
+      @case ('dir-estudiantes') {
+        @if (selectedSeccion(); as seccion) {
+          <div class="sat-panel-card">
+            <div class="sat-panel-card-head">
+              <div>
+                <button type="button" class="sat-director-back" (click)="volverSecciones()">Volver a secciones</button>
+                <h2>{{ seccion }}</h2>
+                <p>{{ estudiantesSeleccionados().length }} estudiantes.</p>
+              </div>
+            </div>
+            <div class="sat-panel-table-wrap">
+              <table class="sat-panel-table">
+                <thead>
+                  <tr>
+                    <th>Estudiante</th>
+                    <th>Correo</th>
+                    <th>Estado</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  @for (estudiante of estudiantesSeleccionados(); track estudiante.id) {
+                    <tr>
+                      <td><b>{{ nombreEstudiante(estudiante) }}</b></td>
+                      <td>{{ estudiante.correo || '—' }}</td>
+                      <td>
+                        <span class="sat-panel-chip" [class.sat-panel-chip--amber]="!estudiante.activo">
+                          {{ estudiante.activo ? 'Activo' : 'Inactivo' }}
+                        </span>
+                      </td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+          </div>
+        } @else {
+          <div class="sat-director-sections">
+            @for (grupo of gruposEstudiantes(); track grupo.seccion) {
+              <button type="button" class="sat-director-section-card" (click)="seleccionarSeccion(grupo.seccion)">
+                <span class="sat-director-section-title">{{ grupo.seccion }}</span>
+                <strong>{{ grupo.total }}</strong>
+                <small>{{ grupo.activos }} activos · {{ grupo.inactivos }} inactivos</small>
+                <span class="sat-director-section-link">Ver estudiantes</span>
+              </button>
+            } @empty {
+              <p class="sat-panel-empty">Sin estudiantes registrados.</p>
+            }
+          </div>
+        }
+      }
+
+      @case ('dir-auditoria') {
+        <article class="sat-panel-card">
+          <div class="sat-panel-card-head">
+            <div>
+              <h2>Bitácora de accesos</h2>
+              <p>Registro de consultas a datos sensibles.</p>
+            </div>
+            <span class="sat-panel-chip">{{ auditoria().length }} registros</span>
+          </div>
+          <div class="sat-director-audit-filters">
+            <label>
+              <span>Acción</span>
+              <select [(ngModel)]="auditoriaFiltro.accion" name="audAccion">
+                <option value="">Todas</option>
+                <option value="ver_ficha">Ver ficha</option>
+                <option value="listar_expediente">Listar expediente</option>
+                <option value="ver_formato">Ver formato</option>
+                <option value="ver_detalle_estudiante">Ver detalle estudiante</option>
+              </select>
+            </label>
+            <label>
+              <span>ID estudiante</span>
+              <input type="number" [(ngModel)]="auditoriaFiltro.estudianteId" name="audEstudiante" placeholder="Opcional" />
+            </label>
+            <button type="button" class="sat-panel-btn sat-panel-btn--ghost" (click)="cargarAuditoria()">Actualizar</button>
+          </div>
+          @if (auditoria().length) {
+            <div class="sat-panel-table-wrap">
+              <table class="sat-panel-table">
+                <thead>
+                  <tr>
+                    <th>Fecha</th>
+                    <th>Usuario</th>
+                    <th>Rol</th>
+                    <th>Acción</th>
+                    <th>Estudiante</th>
+                    <th>Detalle</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  @for (registro of auditoria(); track $index) {
+                    <tr>
+                      <td>{{ fechaAuditoria(registro.fecha) }}</td>
+                      <td>{{ registro.usuario_correo || ('#' + (registro.usuario_id ?? '?')) }}</td>
+                      <td>{{ registro.rol || '—' }}</td>
+                      <td>{{ registro.accion || '—' }}</td>
+                      <td>{{ registro.estudiante_nombre || (registro.estudiante_id ? '#' + registro.estudiante_id : '—') }}</td>
+                      <td>{{ registro.detalle || '—' }}</td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+          } @else {
+            <p class="sat-panel-empty">Sin registros.</p>
+          }
+        </article>
+      }
+
+      @case ('incidencia') {
+        <article class="sat-panel-card sat-director-incidencia">
+          <div class="sat-panel-card-head">
+            <div>
+              <h2>Registrar incidencia</h2>
+              <p>Selecciona al estudiante y describe lo ocurrido.</p>
+            </div>
+          </div>
+          <form class="sat-panel-form" (ngSubmit)="crearIncidencia()">
+            <label class="sat-director-search">
+              <span>Estudiante</span>
+              <input
+                type="text"
+                [ngModel]="incBusqueda()"
+                (ngModelChange)="onIncidenciaBusqueda($event)"
+                name="incBusqueda"
+                autocomplete="off"
+                placeholder="Escribe nombre o apellido..."
+              />
+              @if (incEstudiante()) {
+                <small class="sat-director-selected">
+                  Seleccionado: {{ nombreEstudiante(incEstudiante()) }}
+                  @if (incEstudiante()?.seccion) {
+                    · {{ incEstudiante()?.seccion }}
+                  }
+                </small>
+              } @else if (sugerenciasIncidencia().length) {
+                <div class="sat-director-suggestions">
+                  @for (estudiante of sugerenciasIncidencia(); track estudiante.id) {
+                    <button type="button" (click)="seleccionarEstudianteIncidencia(estudiante)">
+                      <b>{{ nombreEstudiante(estudiante) }}</b>
+                      <span>{{ seccionEstudiante(estudiante) }}</span>
+                    </button>
+                  }
+                </div>
+              }
+            </label>
+
+            <div class="sat-panel-form-row">
+              <label>
+                <span>Tipo</span>
+                <select [(ngModel)]="incidencia.tipo" name="incTipo">
+                  <option value="">Seleccionar</option>
+                  @for (tipo of tiposIncidencia; track tipo.value) {
+                    <option [value]="tipo.value">{{ tipo.label }}</option>
+                  }
+                </select>
+              </label>
+              <label>
+                <span>Derivar a</span>
+                <select [(ngModel)]="incidencia.derivarA" name="incDerivarA">
+                  <option value="">Sin derivación</option>
+                  <option value="psicologo">Psicólogo</option>
+                  <option value="tutor">Tutor</option>
+                  <option value="direccion">Dirección</option>
+                </select>
+              </label>
+            </div>
+            <label>
+              <span>Descripción</span>
+              <input type="text" [(ngModel)]="incidencia.descripcion" name="incDescripcion" placeholder="Ej: Pelea en el recreo" />
+            </label>
+            <label>
+              <span>Observación</span>
+              <textarea rows="3" [(ngModel)]="incidencia.observacion" name="incObservacion" placeholder="Detalle, contexto, testigos..."></textarea>
+            </label>
+            <label>
+              <span>Informe de derivación</span>
+              <input type="text" [(ngModel)]="incidencia.motivo" name="incMotivo" placeholder="Motivo breve" />
+            </label>
+            <button type="submit" class="sat-panel-btn" [disabled]="saving()">Guardar incidencia</button>
+          </form>
+        </article>
+      }
+    }
+  }
+</section>

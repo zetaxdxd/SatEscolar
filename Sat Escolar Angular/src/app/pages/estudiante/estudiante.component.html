@@ -1,0 +1,665 @@
+<div class="sat-panel-page sat-student-page">
+  <header class="sat-panel-head">
+    <div>
+      <p class="sat-panel-eyebrow">PORTAL DEL ESTUDIANTE</p>
+      <h1>Hola, {{ primerNombre() }}!</h1>
+      <p>{{ nombreCompleto() }} · {{ grupo() }} · Tus respuestas son confidenciales.</p>
+    </div>
+    <div class="sat-panel-actions">
+      <a routerLink="/app/estudiante/reporte" class="sat-panel-btn sat-panel-btn--ghost">
+        Enviar evidencia anónima
+      </a>
+      <a routerLink="/app/estudiante/ficha" class="sat-panel-btn">Mi ficha</a>
+    </div>
+  </header>
+
+  @if (notice()) {
+    <div class="sat-panel-notice sat-panel-notice--ok">{{ notice() }}</div>
+  }
+  @if (error()) {
+    <div class="sat-panel-notice sat-panel-notice--error">{{ error() }}</div>
+  }
+
+  @if (section() === 'est-inicio') {
+    <div class="sat-student-hero">
+      <article class="sat-panel-card sat-student-question-card">
+        <div class="sat-panel-card-head">
+          <div>
+            <span class="sat-student-kicker">Cuestionario activo</span>
+            <h2>{{ formulario()?.titulo || 'Revisando tus formularios' }}</h2>
+            <p>
+              @if (formulario()) {
+                Responde con sinceridad. Tus respuestas son confidenciales.
+              } @else {
+                Cuando tu docente o psicólogo habilite un formulario, aparecerá aquí.
+              }
+            </p>
+          </div>
+          <span class="sat-panel-chip" [class.sat-panel-chip--amber]="formulario()">
+            {{ formulario() ? 'Pendiente' : 'Sin actividad' }}
+          </span>
+        </div>
+
+        @if (cargandoFormulario()) {
+          <p class="sat-panel-loading">Cargando cuestionario...</p>
+        } @else if (formulario()) {
+          <div class="sat-student-question-box">
+            <div>
+              <strong>{{ formulario()?.titulo }}</strong>
+              <span>{{ formulario()?.descripcion || 'Cuestionario socioemocional disponible.' }}</span>
+            </div>
+            <span>{{ preguntas().length }} preguntas</span>
+          </div>
+          @if (bloqueadoPorFicha()) {
+            <div class="sat-student-alert">
+              Primero completa tu Ficha Diagnóstica Socioeducativa (obligatoria).
+              <a routerLink="/app/estudiante/ficha">Completar ficha</a>
+            </div>
+          }
+          <button
+            type="button"
+            class="sat-panel-btn sat-student-main-action"
+            [disabled]="bloqueadoPorFicha()"
+            (click)="irCuestionarios()"
+          >
+            Responder cuestionario
+          </button>
+        } @else {
+          <div class="sat-student-empty">
+            <strong>Sin cuestionario activo</strong>
+            <span>No tienes formularios pendientes por responder.</span>
+          </div>
+        }
+      </article>
+
+      <article class="sat-panel-card sat-student-wellbeing">
+        <span class="sat-student-kicker">Tu bienestar importa</span>
+        <h2>Un espacio seguro para ti</h2>
+        <p>
+          Responde con calma y sinceridad. También puedes enviar una evidencia anónima si necesitas
+          apoyo del área psicopedagógica.
+        </p>
+        <a routerLink="/app/estudiante/reporte" class="sat-panel-btn sat-panel-btn--ghost">
+          Reportar de forma anónima
+        </a>
+        <div class="sat-student-art" aria-hidden="true">
+          <i></i><i></i><b></b><span></span>
+        </div>
+      </article>
+    </div>
+
+    <article class="sat-panel-card sat-student-history">
+      <div class="sat-panel-card-head">
+        <div>
+          <h2>Historial de cuestionarios</h2>
+          <p>Aquí puedes ver los formularios que ya respondiste.</p>
+        </div>
+        <span class="sat-panel-context">{{ historial().length }} respondidos</span>
+      </div>
+      <div class="sat-panel-table-wrap">
+        <table class="sat-panel-table">
+          <thead>
+            <tr>
+              <th>Nombre del cuestionario</th>
+              <th>Fecha respondida</th>
+              <th>Estado</th>
+              <th>Acción</th>
+            </tr>
+          </thead>
+          <tbody>
+            @if (cargandoHistorial()) {
+              <tr>
+                <td colspan="4" class="sat-panel-empty">Cargando historial...</td>
+              </tr>
+            } @else {
+              @for (item of historial(); track item.id) {
+                <tr>
+                  <td>{{ item.titulo }}</td>
+                  <td>{{ fecha(item.fecha_respondida) }}</td>
+                  <td><span class="sat-student-ok">{{ item.estado || 'Completado' }}</span></td>
+                  <td>
+                    <button
+                      type="button"
+                      class="sat-panel-btn sat-panel-btn--ghost sat-panel-btn--small"
+                      (click)="verDetalleHistorial(item)"
+                    >
+                      Ver detalle
+                    </button>
+                  </td>
+                </tr>
+              } @empty {
+                <tr>
+                  <td colspan="4" class="sat-panel-empty">
+                    Sin cuestionarios respondidos todavía.
+                  </td>
+                </tr>
+              }
+            }
+          </tbody>
+        </table>
+      </div>
+      @if (detalleHistorial(); as detalle) {
+        <div class="sat-student-history-detail">
+          <strong>{{ detalle.titulo }}</strong>
+          <span>{{ fecha(detalle.fecha_respondida) }} · {{ detalle.estado || 'Completado' }}</span>
+        </div>
+      }
+    </article>
+  }
+
+  @if (section() === 'est-cuestionarios') {
+    @if (cargandoFormulario()) {
+      <div class="sat-panel-card">
+        <p class="sat-panel-loading">Cargando cuestionario...</p>
+      </div>
+    } @else if (!formulario()) {
+      <div class="sat-panel-card sat-student-empty-card">
+        <h2>Sin cuestionario activo</h2>
+        <p>Cuando tu docente o psicólogo habilite un formulario, aparecerá aquí.</p>
+        <a routerLink="/app/estudiante/est-inicio" class="sat-panel-btn sat-panel-btn--ghost">
+          Volver al inicio
+        </a>
+      </div>
+    } @else {
+      <article class="sat-panel-card sat-student-questionnaire">
+        <div class="sat-panel-card-head">
+          <div>
+            <span class="sat-student-kicker">Cuestionario activo</span>
+            <h2>{{ formulario()?.titulo }}</h2>
+            <p>{{ formulario()?.descripcion || 'Responde con calma y sinceridad.' }}</p>
+          </div>
+          <span class="sat-panel-chip sat-panel-chip--amber">Pendiente</span>
+        </div>
+        <p class="sat-student-group">Grupo: <strong>{{ grupo() }}</strong></p>
+
+        @if (bloqueadoPorFicha()) {
+          <div class="sat-student-alert">
+            Primero completa tu Ficha Diagnóstica Socioeducativa (obligatoria).
+            <a routerLink="/app/estudiante/ficha">Completar ficha</a>
+          </div>
+        }
+
+        <div class="sat-student-form">
+          @for (pregunta of preguntas(); track pregunta.id; let i = $index) {
+            <label class="sat-student-question">
+              <span>{{ i + 1 }}. {{ pregunta.pregunta }}</span>
+              @if (pregunta.tipo === 'cerrada' || pregunta.tipo === 'likert') {
+                <select
+                  [value]="respuestas()[pregunta.id] || ''"
+                  (change)="responder(pregunta.id, $event)"
+                  [disabled]="bloqueadoPorFicha()"
+                >
+                  <option value="">Selecciona una opción</option>
+                  @for (opcion of pregunta.opciones || []; track opcion) {
+                    <option [value]="opcion">{{ opcion }}</option>
+                  }
+                </select>
+              } @else {
+                <textarea
+                  rows="3"
+                  placeholder="Escribe tu respuesta aquí..."
+                  [value]="respuestas()[pregunta.id] || ''"
+                  (input)="responder(pregunta.id, $event)"
+                  [disabled]="bloqueadoPorFicha()"
+                ></textarea>
+              }
+            </label>
+          }
+        </div>
+
+        <button
+          type="button"
+          class="sat-panel-btn sat-student-main-action"
+          [disabled]="enviando() || bloqueadoPorFicha()"
+          (click)="enviarFormulario()"
+        >
+          {{ enviando() ? 'Enviando...' : 'Enviar respuestas' }}
+        </button>
+      </article>
+    }
+  }
+
+  @if (section() === 'est-chat') {
+    <article class="sat-panel-card sat-student-chat">
+      <div class="sat-panel-card-head">
+        <div>
+          <span class="sat-student-kicker">Chat anónimo</span>
+          <h2>Habla con el área psicopedagógica</h2>
+          <p>Tu identidad está protegida. La psicóloga podrá responderte sin saber quién eres.</p>
+        </div>
+        <span class="sat-panel-context">{{ mensajes().length }} mensajes</span>
+      </div>
+
+      @if (cargandoChat()) {
+        <p class="sat-panel-loading">Cargando conversación...</p>
+      } @else {
+        <div class="sat-student-messages">
+          @for (mensaje of mensajes(); track mensaje.id) {
+            <div
+              class="sat-student-message"
+              [class.sat-student-message--mine]="mensaje.remitente !== 'psicólogo'"
+            >
+              <small>
+                {{ mensaje.remitente === 'psicólogo' ? 'Psicóloga' : 'Tú' }} ·
+                {{ fecha(mensaje.creado_en) }}
+              </small>
+              <p>{{ mensaje.contenido }}</p>
+              @if (mensaje.remitente !== 'psicólogo') {
+                <button type="button" (click)="abrirEliminacionMensaje(mensaje.id)">
+                  Eliminar mensaje
+                </button>
+              }
+            </div>
+          } @empty {
+            <div class="sat-student-empty">
+              <strong>Aún no has conversado</strong>
+              <span>Escribe un mensaje anónimo para iniciar la conversación.</span>
+            </div>
+          }
+        </div>
+      }
+
+      <div class="sat-student-chat-input">
+        <input
+          type="text"
+          placeholder="Escribe tu mensaje..."
+          [value]="textoChat()"
+          (input)="textoChat.set($any($event.target).value)"
+          (keydown.enter)="enviarMensaje()"
+        />
+        <button
+          type="button"
+          class="sat-panel-btn"
+          [disabled]="enviandoMensaje() || !textoChat().trim()"
+          (click)="enviarMensaje()"
+        >
+          {{ enviandoMensaje() ? 'Enviando...' : 'Enviar' }}
+        </button>
+      </div>
+      <button type="button" class="sat-panel-btn sat-panel-btn--danger" (click)="abrirEliminacionChat()">
+        Eliminar todo mi chat
+      </button>
+    </article>
+  }
+
+  @if (section() === 'est-perfil') {
+    <div class="sat-panel-two-col sat-panel-two-col--wide">
+      <article class="sat-panel-card sat-student-profile">
+        <div class="sat-student-profile-head">
+          <span class="sat-student-avatar">{{ primerNombre().charAt(0) }}</span>
+          <div>
+            <span class="sat-student-kicker">Mi perfil</span>
+            <h2>{{ nombreCompleto() }}</h2>
+            <p>{{ grupo() }} · {{ auth.user()?.correo || auth.user()?.email }}</p>
+          </div>
+        </div>
+
+        @if (cargandoPerfil()) {
+          <p class="sat-panel-loading">Cargando perfil...</p>
+        } @else if (perfil(); as datos) {
+          <dl class="sat-student-profile-grid">
+            <div><dt>DNI</dt><dd>{{ datos.dni || '—' }}</dd></div>
+            <div><dt>Fecha de nacimiento</dt><dd>{{ fechaCorta(datos.fecha_nacimiento) }}</dd></div>
+            <div><dt>Teléfono</dt><dd>{{ datos.telefono || '—' }}</dd></div>
+            <div><dt>Dirección</dt><dd>{{ datos.direccion || '—' }}</dd></div>
+            <div><dt>Vive con</dt><dd>{{ datos.con_quien_vive || '—' }}</dd></div>
+            <div><dt>Convivencia</dt><dd>{{ datos.situacion_convivencia || '—' }}</dd></div>
+            <div><dt>Apoderado</dt><dd>{{ datos.apoderado_nombre || '—' }}</dd></div>
+            <div><dt>Contacto del apoderado</dt><dd>{{ datos.apoderado_telefono || '—' }}</dd></div>
+          </dl>
+        } @else {
+          <p class="sat-panel-empty">Sin perfil completado.</p>
+        }
+      </article>
+
+      <article class="sat-panel-card">
+        <div class="sat-panel-card-head">
+          <div>
+            <h2>Mi historial</h2>
+            <p>Incidencias y derivaciones registradas.</p>
+          </div>
+          <button
+            type="button"
+            class="sat-panel-btn sat-panel-btn--ghost sat-panel-btn--small"
+            (click)="cargarPerfil()"
+          >
+            Actualizar
+          </button>
+        </div>
+
+        @if (expediente(); as data) {
+          <div class="sat-student-expediente">
+            <h3>Incidencias ({{ data.incidencias?.length || 0 }})</h3>
+            @for (item of data.incidencias || []; track item.id) {
+              <div class="sat-student-event">
+                <small>{{ fechaCorta(item.fecha_incidencia) }} · {{ item.tipo }}</small>
+                <strong>{{ item.descripcion }}</strong>
+                @if (item.observacion) {
+                  <span>Obs.: {{ item.observacion }}</span>
+                }
+              </div>
+            } @empty {
+              <p class="sat-panel-empty">Sin incidencias.</p>
+            }
+
+            <h3>Derivaciones ({{ data.derivaciones?.length || 0 }})</h3>
+            @for (item of data.derivaciones || []; track item.id) {
+              <div class="sat-student-event">
+                <small>{{ fechaCorta(item.fecha_derivacion) }} → {{ item.destino }} · {{ item.estado }}</small>
+                <strong>{{ item.motivo }}</strong>
+                @if (item.informe) {
+                  <span>Informe: {{ item.informe }}</span>
+                }
+              </div>
+            } @empty {
+              <p class="sat-panel-empty">Sin derivaciones.</p>
+            }
+          </div>
+        } @else {
+          <p class="sat-panel-empty">Sin historial disponible.</p>
+        }
+      </article>
+    </div>
+  }
+
+  @if (section() === 'reporte') {
+    <article class="sat-panel-card sat-student-report">
+      <div class="sat-panel-card-head">
+        <div>
+          <span class="sat-student-kicker">Reporte anónimo</span>
+          <h2>Enviar evidencia anónima</h2>
+          <p>
+            Tu identidad será protegida. Este reporte será revisado por el área psicopedagógica.
+          </p>
+        </div>
+      </div>
+
+      <div class="sat-student-report-grid">
+        <label class="sat-student-question">
+          <span>Imagen o evidencia</span>
+          <input type="file" accept="image/*" capture="environment" (change)="onFoto($event)" />
+          <small>Puedes adjuntar una foto desde tu dispositivo o cámara.</small>
+        </label>
+        @if (fotoBase64()) {
+          <div class="sat-student-photo">
+            <img [src]="fotoBase64()" alt="Vista previa de la evidencia" />
+            <button type="button" class="sat-panel-btn sat-panel-btn--danger sat-panel-btn--small" (click)="quitarFoto()">
+              Quitar imagen
+            </button>
+          </div>
+        }
+        <label class="sat-student-question sat-student-report-full">
+          <span>Descripción breve de la situación</span>
+          <textarea
+            rows="5"
+            placeholder="Describe brevemente lo ocurrido..."
+            [value]="descripcionReporte()"
+            (input)="descripcionReporte.set($any($event.target).value)"
+          ></textarea>
+        </label>
+      </div>
+
+      <button
+        type="button"
+        class="sat-panel-btn sat-student-main-action"
+        [disabled]="guardando()"
+        (click)="enviarReporte()"
+      >
+        {{ guardando() ? 'Enviando...' : 'Enviar de forma anónima' }}
+      </button>
+    </article>
+  }
+
+  @if (section() === 'ficha') {
+    <div class="sat-est-ficha">
+      <article class="sat-panel-card sat-est-ficha-head">
+        <div class="sat-panel-card-head">
+          <div>
+            <span class="sat-student-kicker">Ficha obligatoria</span>
+            <h2>Ficha Diagnóstica Socioeducativa</h2>
+            <p>
+              Completa todos los campos con información veraz y detallada. Es requisito para
+              responder los cuestionarios.
+            </p>
+          </div>
+          <span class="sat-panel-chip" [class.sat-panel-chip--amber]="!fichaCompletada()">
+            {{ fichaCompletada() ? 'Completada' : 'Pendiente' }}
+          </span>
+        </div>
+        @if (fichaGuardadaEn()) {
+          <p class="sat-est-ficha-hint">Última actualización: {{ fecha(fichaGuardadaEn()) }}</p>
+        }
+      </article>
+
+      @if (cargandoFicha()) {
+        <article class="sat-panel-card">
+          <p class="sat-panel-loading">Cargando ficha...</p>
+        </article>
+      } @else {
+        @for (seccion of seccionesFicha; track seccion.numero) {
+          <article class="sat-panel-card sat-est-ficha-section">
+            <h2 class="sat-est-ficha-title">
+              <span class="sat-est-ficha-counter">{{ seccion.numero }}</span>
+              {{ seccion.titulo }}
+            </h2>
+
+            @if (seccion.familiar) {
+              <div class="sat-est-ficha-family">
+                <h3>Datos de los miembros de la familia</h3>
+                <div class="sat-est-ficha-table-wrap">
+                  <table class="sat-est-ficha-table">
+                    <thead>
+                      <tr>
+                        <th>Parentesco</th>
+                        @for (columna of familiaColumnas; track columna.key) {
+                          <th>{{ columna.label }}</th>
+                        }
+                      </tr>
+                    </thead>
+                    <tbody>
+                      @for (fila of filasFamilia(); track fila.prefijo) {
+                        <tr>
+                          <td><strong>{{ fila.titulo }}</strong></td>
+                          @for (columna of familiaColumnas; track columna.key) {
+                            <td>
+                              <input
+                                [type]="columna.tipo"
+                                [value]="fichaValor('fam_' + fila.prefijo + '_' + columna.key)"
+                                (input)="setFicha('fam_' + fila.prefijo + '_' + columna.key, $event)"
+                              />
+                            </td>
+                          }
+                        </tr>
+                      }
+                    </tbody>
+                  </table>
+                </div>
+                <div class="sat-est-ficha-family-actions">
+                  <button
+                    type="button"
+                    class="sat-panel-btn sat-panel-btn--ghost sat-panel-btn--small"
+                    (click)="agregarHermano()"
+                  >
+                    + Agregar herman@
+                  </button>
+                  <button
+                    type="button"
+                    class="sat-panel-btn sat-panel-btn--ghost sat-panel-btn--small"
+                    [disabled]="hermanos() <= 1"
+                    (click)="quitarHermano()"
+                  >
+                    − Quitar último
+                  </button>
+                  <span class="sat-est-ficha-hint">
+                    {{ hermanos() === 1 ? '1 herman@ registrado' : hermanos() + ' herman@s registrados' }}
+                  </span>
+                </div>
+              </div>
+            }
+
+            <div class="sat-est-ficha-grid">
+              @for (campo of seccion.campos; track campo.key) {
+                @switch (campo.tipo) {
+                  @case ('check') {
+                    <div class="sat-est-ficha-field sat-est-ficha-field--wide">
+                      <span>{{ campo.label }}</span>
+                      <div class="sat-est-ficha-options">
+                        @for (opcion of campo.opciones || []; track opcion.key) {
+                          <label
+                            class="sat-est-ficha-option"
+                            [class.sat-est-ficha-option--on]="fichaValor(opcion.key || '') === 'Si'"
+                          >
+                            <input
+                              type="checkbox"
+                              [checked]="fichaValor(opcion.key || '') === 'Si'"
+                              (change)="setFicha(opcion.key || '', $event)"
+                            />
+                            <span>{{ opcion.texto }}</span>
+                          </label>
+                        }
+                      </div>
+                    </div>
+                  }
+                  @case ('radio') {
+                    <div class="sat-est-ficha-field sat-est-ficha-field--wide">
+                      <span>{{ campo.label }}</span>
+                      <div class="sat-est-ficha-options sat-est-ficha-options--inline">
+                        @for (opcion of campo.opciones || []; track opcion.valor) {
+                          <label
+                            class="sat-est-ficha-option"
+                            [class.sat-est-ficha-option--on]="fichaValor(campo.key) === opcion.valor"
+                          >
+                            <input
+                              type="radio"
+                              [name]="campo.key"
+                              [value]="opcion.valor"
+                              [checked]="fichaValor(campo.key) === opcion.valor"
+                              (change)="setFicha(campo.key, $event)"
+                            />
+                            <span>{{ opcion.texto }}</span>
+                          </label>
+                        }
+                      </div>
+                    </div>
+                  }
+                  @case ('select') {
+                    <label class="sat-est-ficha-field">
+                      <span>{{ campo.label }}</span>
+                      <select (change)="setFicha(campo.key, $event)">
+                        <option value="" [selected]="!fichaValor(campo.key)">Selecciona...</option>
+                        @for (opcion of campo.opciones || []; track opcion.valor) {
+                          <option [value]="opcion.valor" [selected]="fichaValor(campo.key) === opcion.valor">
+                            {{ opcion.texto }}
+                          </option>
+                        }
+                      </select>
+                    </label>
+                  }
+                  @case ('textarea') {
+                    <label class="sat-est-ficha-field sat-est-ficha-field--wide">
+                      <span>{{ campo.label }}</span>
+                      <textarea
+                        rows="3"
+                        [value]="fichaValor(campo.key)"
+                        (input)="setFicha(campo.key, $event)"
+                      ></textarea>
+                    </label>
+                  }
+                  @default {
+                    <label class="sat-est-ficha-field" [class.sat-est-ficha-field--wide]="campo.ancho">
+                      <span>
+                        {{ campo.label }}
+                        @if (campo.requerido) {
+                          <b class="sat-est-ficha-required">*</b>
+                        }
+                      </span>
+                      <input
+                        [type]="campo.tipo"
+                        [required]="campo.requerido || false"
+                        [value]="fichaValor(campo.key)"
+                        (input)="setFicha(campo.key, $event)"
+                      />
+                    </label>
+                  }
+                }
+              }
+            </div>
+          </article>
+        }
+
+        <article class="sat-panel-card sat-est-ficha-actions">
+          <div class="sat-est-ficha-msg" [class.sat-est-ficha-msg--error]="mensajeFichaError()">
+            {{ mensajeFicha() }}
+          </div>
+          <button
+            type="button"
+            class="sat-panel-btn sat-panel-btn--ghost"
+            (click)="descargarWordFicha()"
+          >
+            Descargar Word
+          </button>
+          <button
+            type="button"
+            class="sat-panel-btn"
+            [disabled]="guardandoFicha()"
+            (click)="guardarFicha()"
+          >
+            {{ guardandoFicha() ? 'Guardando...' : 'Guardar ficha' }}
+          </button>
+        </article>
+      }
+    </div>
+  }
+
+  @if (eliminacionAbierta()) {
+    <div class="modal-overlay" (click)="cerrarEliminacion()">
+      <div class="modal-box sat-student-modal" (click)="$event.stopPropagation()">
+        <div class="modal-header">
+          <h2>
+            {{ eliminacionPaso() === 1 ? 'Paso 1: confirma tu contraseña' : 'Paso 2: código de verificación' }}
+          </h2>
+          <button type="button" class="modal-close" (click)="cerrarEliminacion()">x</button>
+        </div>
+        <div class="modal-body">
+          <p class="sat-student-modal-note">{{ eliminacionInfo() }}</p>
+          @if (eliminacionPaso() === 1) {
+            <label class="sat-student-question">
+              <span>Contraseña</span>
+              <input
+                type="password"
+                placeholder="Tu contraseña de acceso"
+                (input)="eliminacionPassword = $any($event.target).value"
+              />
+            </label>
+            <button
+              type="button"
+              class="sat-panel-btn sat-panel-btn--danger"
+              [disabled]="eliminando()"
+              (click)="solicitarEliminacion()"
+            >
+              {{ eliminando() ? 'Verificando...' : 'Continuar' }}
+            </button>
+          } @else {
+            <label class="sat-student-question">
+              <span>Código de verificación</span>
+              <input
+                type="text"
+                placeholder="Código de 6 dígitos"
+                [value]="eliminacionCodigo"
+                (input)="eliminacionCodigo = $any($event.target).value"
+              />
+            </label>
+            <button
+              type="button"
+              class="sat-panel-btn sat-panel-btn--danger"
+              [disabled]="eliminando()"
+              (click)="confirmarEliminacion()"
+            >
+              {{ eliminando() ? 'Eliminando...' : 'Confirmar eliminación' }}
+            </button>
+          }
+        </div>
+      </div>
+    </div>
+  }
+</div>

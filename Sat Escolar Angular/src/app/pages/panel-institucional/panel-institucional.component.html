@@ -1,0 +1,461 @@
+<section class="sat-panel-page">
+  <header class="sat-panel-head">
+    <div>
+      <p class="sat-panel-eyebrow">GESTIÓN INSTITUCIONAL</p>
+      <h1>Panel institucional</h1>
+      <p>Indicadores de convivencia, alertas y seguimiento del colegio.</p>
+    </div>
+    <div class="sat-panel-actions">
+      @if (colegioSlug()) {
+        <span class="sat-panel-context">Colegio: {{ colegioSlug() }}</span>
+      }
+      <button type="button" class="sat-panel-btn sat-panel-btn--ghost" (click)="exportar()">
+        Exportar casos
+      </button>
+    </div>
+  </header>
+
+  @if (notice()) {
+    <div class="sat-panel-notice sat-panel-notice--ok">{{ notice() }}</div>
+  }
+  @if (error()) {
+    <div class="sat-panel-notice sat-panel-notice--error">{{ error() }}</div>
+  }
+
+  <div class="sat-panel-toolbar">
+    <label>
+      <span>Año</span>
+      <input type="number" [(ngModel)]="anio" name="anio" min="2020" max="2100" />
+    </label>
+    <label>
+      <span>Sección</span>
+      <select [(ngModel)]="seccionId" name="seccionId">
+        <option value="">Todas las secciones</option>
+        @for (seccion of secciones(); track seccion.id) {
+          <option [value]="seccion.id">{{ seccion.nombre || ('Sección ' + seccion.id) }}</option>
+        }
+      </select>
+    </label>
+    <button type="button" class="sat-panel-btn" (click)="aplicar()">Aplicar</button>
+  </div>
+
+  <nav class="sat-panel-tabs" aria-label="Secciones del panel">
+    <button type="button" [class.active]="activeTab() === 'resumen'" (click)="cambiarTab('resumen')">Resumen</button>
+    <button type="button" [class.active]="activeTab() === 'alertas'" (click)="cambiarTab('alertas')">Alertas</button>
+    <button type="button" [class.active]="activeTab() === 'rendimiento'" (click)="cambiarTab('rendimiento')">Rendimiento</button>
+    <button type="button" [class.active]="activeTab() === 'cuestionarios'" (click)="cambiarTab('cuestionarios')">Cuestionarios</button>
+    <button type="button" [class.active]="activeTab() === 'colegios'" (click)="cambiarTab('colegios')">Colegios</button>
+    @if (esDirector()) {
+      <button type="button" [class.active]="activeTab() === 'usuarios'" (click)="cambiarTab('usuarios')">Usuarios</button>
+    }
+    <button type="button" [class.active]="activeTab() === 'configuracion'" (click)="cambiarTab('configuracion')">Configuración</button>
+  </nav>
+
+  @if (loading()) {
+    <div class="sat-panel-loading">Cargando información del panel…</div>
+  } @else {
+    @switch (activeTab()) {
+      @case ('resumen') {
+        <div class="sat-panel-kpis">
+          <article class="sat-panel-kpi sat-panel-kpi--blue">
+            <span>Casos abiertos</span>
+            <strong>{{ casos().abiertos || 0 }}</strong>
+            <small>{{ casos().nuevos || 0 }} nuevos · {{ casos().vencidos || 0 }} vencidos</small>
+          </article>
+          <article class="sat-panel-kpi sat-panel-kpi--amber">
+            <span>Alertas pendientes</span>
+            <strong>{{ dashboard()?.incidencias?.pendientes || 0 }}</strong>
+            <small>{{ indicadores()?.alertas_30d || 0 }} en los últimos 30 días</small>
+          </article>
+          <article class="sat-panel-kpi sat-panel-kpi--green">
+            <span>Casos por 100 estudiantes</span>
+            <strong>{{ indicadores()?.tasa_casos_100 || 0 }}</strong>
+            <small>{{ casos().en_atencion || 0 }} en atención</small>
+          </article>
+          <article class="sat-panel-kpi sat-panel-kpi--red">
+            <span>Derivaciones externas</span>
+            <strong>{{ dashboard()?.derivaciones?.externas || 0 }}</strong>
+            <small>{{ dashboard()?.derivaciones?.pendientes || 0 }} pendientes</small>
+          </article>
+        </div>
+
+        <div class="sat-panel-mini-kpis">
+          <span>Estudiantes: <b>{{ indicadores()?.estudiantes || 0 }}</b></span>
+          <span>Rendimiento evaluado: <b>{{ rendimientoResumen().evaluados || 0 }}</b></span>
+          <span>En riesgo académico: <b>{{ rendimientoResumen().en_riesgo || 0 }}</b></span>
+          <span>Cuestionarios respondidos: <b>{{ dashboard()?.cuestionarios?.respuestas || 0 }}</b></span>
+        </div>
+
+        <div class="sat-panel-two-col">
+          <article class="sat-panel-card">
+            <h2>Alertas por categoría</h2>
+            @if (dashboard()?.categorias?.length) {
+              <div class="sat-panel-bars">
+                @for (categoria of dashboard()?.categorias ?? []; track categoria.categoria) {
+                  <div class="sat-panel-bar-row">
+                    <span class="sat-panel-bar-label">{{ categoria.categoria || 'Sin categoría' }}</span>
+                    <div class="sat-panel-bar"><i [style.width.%]="porcentajeCategoria(categoria)"></i></div>
+                    <b>{{ categoria.total || 0 }}</b>
+                  </div>
+                }
+              </div>
+            } @else {
+              <p class="sat-panel-empty">Sin alertas registradas para el periodo.</p>
+            }
+          </article>
+
+          <article class="sat-panel-card">
+            <h2>Estado de casos</h2>
+            <ul class="sat-panel-status">
+              <li><span>Nuevos</span><b>{{ casos().nuevos || 0 }}</b></li>
+              <li><span>Asignados</span><b>{{ casos().asignados || 0 }}</b></li>
+              <li><span>En atención</span><b>{{ casos().en_atencion || 0 }}</b></li>
+              <li><span>Derivados</span><b>{{ casos().derivados || 0 }}</b></li>
+              <li><span>Cerrados</span><b>{{ casos().cerrados || 0 }}</b></li>
+            </ul>
+          </article>
+        </div>
+      }
+
+      @case ('alertas') {
+        <article class="sat-panel-card">
+          <div class="sat-panel-card-head">
+            <div>
+              <h2>Alertas recientes</h2>
+              <p>Prioriza la revisión de casos según categoría y gravedad.</p>
+            </div>
+            <span class="sat-panel-chip">{{ alertas().length }} alertas</span>
+          </div>
+          @if (alertasMostradas().length) {
+            <div class="sat-panel-table-wrap">
+              <table class="sat-panel-table">
+                <thead>
+                  <tr>
+                    <th>Estudiante</th>
+                    <th>Sección</th>
+                    <th>Categoría</th>
+                    <th>Gravedad</th>
+                    <th>Estado</th>
+                    <th>Registro</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  @for (alerta of alertasMostradas(); track alerta.id) {
+                    <tr>
+                      <td>{{ nombreAlerta(alerta) }}</td>
+                      <td>{{ alerta.seccion || '—' }}</td>
+                      <td>{{ alerta.categoria_protocolo || 'Sin categoría' }}</td>
+                      <td><span class="sat-panel-severity" [attr.data-level]="alerta.gravedad">{{ alerta.gravedad || '—' }}</span></td>
+                      <td>{{ alerta.estado_revision || 'pendiente' }}</td>
+                      <td>{{ fecha(alerta.created_at) }}</td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+            @if (alertasRestantes() > 0) {
+              <button type="button" class="sat-panel-btn sat-panel-btn--ghost" (click)="verMasAlertas()">
+                Ver más ({{ alertasRestantes() }})
+              </button>
+            }
+          } @else {
+            <p class="sat-panel-empty">No hay alertas para mostrar.</p>
+          }
+        </article>
+      }
+
+      @case ('rendimiento') {
+        <article class="sat-panel-card">
+          <div class="sat-panel-card-head">
+            <div>
+              <h2>Alertas de rendimiento</h2>
+              <p>Estudiantes con promedio bajo o cursos desaprobados.</p>
+            </div>
+            <span class="sat-panel-chip">{{ rendimiento().length }} estudiantes</span>
+          </div>
+          @if (rendimiento().length) {
+            <div class="sat-panel-table-wrap">
+              <table class="sat-panel-table">
+                <thead>
+                  <tr>
+                    <th>Estudiante</th>
+                    <th>Sección</th>
+                    <th>Promedio</th>
+                    <th>Cursos desaprobados</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  @for (item of rendimiento(); track item.id) {
+                    <tr>
+                      <td>{{ item.apellidos || '' }}, {{ item.nombres || '' }}</td>
+                      <td>{{ item.seccion || '—' }}</td>
+                      <td>{{ item.promedio ?? '—' }}</td>
+                      <td>{{ item.desaprobadas || 0 }} de {{ item.cursos || 0 }}</td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+          } @else {
+            <p class="sat-panel-empty">Sin estudiantes en riesgo académico.</p>
+          }
+        </article>
+      }
+
+      @case ('cuestionarios') {
+        <div class="sat-panel-two-col sat-panel-two-col--wide">
+          <article class="sat-panel-card">
+            <div class="sat-panel-card-head">
+              <div>
+                <h2>Cuestionarios</h2>
+                <p>Publica, recuerda o cierra los cuestionarios del colegio.</p>
+              </div>
+            </div>
+            @if (cuestionarios().length) {
+              <div class="sat-panel-questionnaires">
+                @for (cuestionario of cuestionarios(); track cuestionario.id) {
+                  <div class="sat-panel-questionnaire">
+                    <div class="sat-panel-questionnaire-head">
+                      <div>
+                        <h3>{{ cuestionario.titulo || 'Cuestionario' }}</h3>
+                        <p>{{ cuestionario.descripcion || 'Sin descripción.' }}</p>
+                      </div>
+                      @if (cuestionario.obligatorio) {
+                        <span class="sat-panel-chip sat-panel-chip--amber">Obligatorio</span>
+                      }
+                    </div>
+                    <div class="sat-panel-questionnaire-meta">
+                      <span>{{ cuestionario.total_preguntas || 0 }} preguntas</span>
+                      <span>{{ cuestionario.total_respuestas || 0 }} respondidos</span>
+                      <span>{{ cuestionario.pendientes || 0 }} pendientes</span>
+                      <span>{{ cuestionario.publicado_en ? 'Publicado' : 'Borrador' }}</span>
+                    </div>
+                    @if (puedeCrearCuestionario()) {
+                      <div class="sat-panel-inline-actions">
+                        <button type="button" class="sat-panel-btn sat-panel-btn--small" [disabled]="saving()" (click)="publicarCuestionario(cuestionario)">Publicar</button>
+                        <button type="button" class="sat-panel-btn sat-panel-btn--small sat-panel-btn--ghost" [disabled]="saving()" (click)="recordarCuestionario(cuestionario)">Recordar</button>
+                        <button type="button" class="sat-panel-btn sat-panel-btn--small sat-panel-btn--danger" [disabled]="saving()" (click)="cerrarCuestionario(cuestionario)">Cerrar</button>
+                      </div>
+                    }
+                  </div>
+                }
+              </div>
+            } @else {
+              <p class="sat-panel-empty">Aún no hay cuestionarios.</p>
+            }
+          </article>
+
+          @if (puedeCrearCuestionario()) {
+            <article class="sat-panel-card">
+              <div class="sat-panel-card-head">
+                <div>
+                  <h2>Nuevo cuestionario</h2>
+                  <p>Una pregunta por línea: texto | tipo | opciones separadas por coma.</p>
+                </div>
+              </div>
+              <form class="sat-panel-form" (ngSubmit)="crearCuestionario()">
+                <label>
+                  <span>Título</span>
+                  <input type="text" [(ngModel)]="cuestionario.titulo" name="tituloCuestionario" placeholder="Cuestionario de convivencia" />
+                </label>
+                <div class="sat-panel-form-row">
+                  <label>
+                    <span>Tipo</span>
+                    <select [(ngModel)]="cuestionario.tipo" name="tipoCuestionario">
+                      <option value="general">General</option>
+                      <option value="convivencia">Convivencia</option>
+                      <option value="socioemocional">Socioemocional</option>
+                    </select>
+                  </label>
+                  <label>
+                    <span>Año</span>
+                    <input type="number" [(ngModel)]="cuestionario.anio" name="anioCuestionario" />
+                  </label>
+                </div>
+                <label>
+                  <span>Descripción</span>
+                  <input type="text" [(ngModel)]="cuestionario.descripcion" name="descripcionCuestionario" />
+                </label>
+                <div class="sat-panel-form-row sat-panel-form-row--three">
+                  <label>
+                    <span>Nivel</span>
+                    <input type="text" [(ngModel)]="cuestionario.nivel" name="nivelCuestionario" placeholder="Secundaria" />
+                  </label>
+                  <label>
+                    <span>Grado</span>
+                    <input type="text" [(ngModel)]="cuestionario.grado" name="gradoCuestionario" placeholder="1" />
+                  </label>
+                  <label>
+                    <span>Sección</span>
+                    <input type="text" [(ngModel)]="cuestionario.seccion" name="seccionCuestionario" placeholder="A" />
+                  </label>
+                </div>
+                <label>
+                  <span>Preguntas</span>
+                  <textarea rows="5" [(ngModel)]="cuestionario.preguntas" name="preguntasCuestionario" placeholder="¿Cómo te sientes? | likert | Muy bien,Bien,Regular,Mal"></textarea>
+                </label>
+                <label class="sat-panel-check">
+                  <input type="checkbox" [(ngModel)]="cuestionario.obligatorio" name="obligatorioCuestionario" />
+                  <span>Marcar como obligatorio</span>
+                </label>
+                <button type="submit" class="sat-panel-btn" [disabled]="saving()">Crear cuestionario</button>
+              </form>
+            </article>
+          }
+        </div>
+      }
+
+      @case ('colegios') {
+        <article class="sat-panel-card">
+          <div class="sat-panel-card-head">
+            <div>
+              <h2>Colegios</h2>
+              <p>Selecciona un colegio para administrar su información.</p>
+            </div>
+            <span class="sat-panel-chip">{{ colegios().length }} colegios</span>
+          </div>
+          <div class="sat-panel-schools">
+            @for (colegio of colegios(); track colegio.id) {
+              <article class="sat-panel-school" [class.selected]="colegio.slug === colegioSlug()">
+                <div class="sat-panel-school-head">
+                  <div class="sat-panel-school-mark">{{ (colegio.nombre || 'C').slice(0, 1) }}</div>
+                  <div>
+                    <h3>{{ colegio.nombre || 'Colegio' }}</h3>
+                    <p>{{ colegio.slug || 'sin-slug' }}</p>
+                  </div>
+                </div>
+                <div class="sat-panel-school-stats">
+                  <span><b>{{ colegio.estudiantes || 0 }}</b> estudiantes</span>
+                  <span><b>{{ colegio.secciones || 0 }}</b> secciones</span>
+                  <span><b>{{ colegio.docentes || 0 }}</b> docentes</span>
+                  <span><b>{{ colegio.psicologos || 0 }}</b> psicólogos</span>
+                  <span><b>{{ colegio.casos_abiertos || 0 }}</b> casos abiertos</span>
+                </div>
+                <div class="sat-panel-inline-actions">
+                  @if (colegio.puede_administrar) {
+                    <button type="button" class="sat-panel-btn sat-panel-btn--small" (click)="seleccionarColegio(colegio)">Administrar</button>
+                  }
+                  @if (colegio.enlace_alerta) {
+                    <button type="button" class="sat-panel-btn sat-panel-btn--small sat-panel-btn--ghost" (click)="copiarLink(colegio)">Copiar link de alerta</button>
+                  }
+                </div>
+              </article>
+            }
+          </div>
+        </article>
+
+        @if (puedeCrearColegio()) {
+          <article class="sat-panel-card">
+            <div class="sat-panel-card-head">
+              <div>
+                <h2>Registrar colegio</h2>
+                <p>El slug se genera automáticamente si se deja vacío.</p>
+              </div>
+            </div>
+            <form class="sat-panel-form" (ngSubmit)="crearColegio()">
+              <div class="sat-panel-form-row">
+                <label>
+                  <span>Nombre</span>
+                  <input type="text" [(ngModel)]="colegioNuevo.nombre" name="colegioNombre" />
+                </label>
+                <label>
+                  <span>Slug</span>
+                  <input type="text" [(ngModel)]="colegioNuevo.slug" name="colegioSlug" placeholder="mi-colegio" />
+                </label>
+              </div>
+              <button type="submit" class="sat-panel-btn" [disabled]="saving()">Registrar colegio</button>
+            </form>
+          </article>
+        }
+      }
+
+      @case ('usuarios') {
+        <article class="sat-panel-card">
+          <div class="sat-panel-card-head">
+            <div>
+              <h2>Usuarios del colegio</h2>
+              <p>Controla el acceso y permisos del personal.</p>
+            </div>
+            <span class="sat-panel-chip">{{ usuarios().length }} usuarios</span>
+          </div>
+          @if (usuarios().length) {
+            <div class="sat-panel-table-wrap">
+              <table class="sat-panel-table">
+                <thead>
+                  <tr>
+                    <th>Usuario</th>
+                    <th>Rol</th>
+                    <th>Correo</th>
+                    <th>Activo</th>
+                    <th>Reportes</th>
+                    <th>Casos</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  @for (usuario of usuarios(); track usuario.id) {
+                    <tr>
+                      <td>{{ usuario.nombres }} {{ usuario.apellidos }}</td>
+                      <td>{{ usuario.rol }}</td>
+                      <td>{{ usuario.correo || usuario.username }}</td>
+                      <td><input type="checkbox" [checked]="usuario.activo" (change)="togglePermiso(usuario, 'activo', $event)" /></td>
+                      <td><input type="checkbox" [checked]="usuario.puede_ver_reportes" (change)="togglePermiso(usuario, 'puedeVerReportes', $event)" /></td>
+                      <td><input type="checkbox" [checked]="usuario.puede_gestionar_casos" (change)="togglePermiso(usuario, 'puedeGestionarCasos', $event)" /></td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+          } @else {
+            <p class="sat-panel-empty">No hay usuarios para mostrar.</p>
+          }
+        </article>
+      }
+
+      @case ('configuracion') {
+        <article class="sat-panel-card">
+          <div class="sat-panel-card-head">
+            <div>
+              <h2>Configuración del colegio</h2>
+              <p>Plazos de atención y canales de alerta pública.</p>
+            </div>
+          </div>
+          <form class="sat-panel-form" (ngSubmit)="guardarConfiguracion()">
+            <div class="sat-panel-form-row sat-panel-form-row--three">
+              <label>
+                <span>Alerta: horas</span>
+                <input type="number" [(ngModel)]="config.alerta_horas" name="alertaHoras" min="1" />
+              </label>
+              <label>
+                <span>Caso: horas</span>
+                <input type="number" [(ngModel)]="config.caso_horas" name="casoHoras" min="1" />
+              </label>
+              <label>
+                <span>Derivación: horas</span>
+                <input type="number" [(ngModel)]="config.derivacion_horas" name="derivacionHoras" min="1" />
+              </label>
+            </div>
+            <label class="sat-panel-check">
+              <input type="checkbox" [(ngModel)]="config.alerta_publica_activa" name="alertaPublica" />
+              <span>Habilitar alerta pública para docentes</span>
+            </label>
+            <div class="sat-panel-form-row sat-panel-form-row--three">
+              <label>
+                <span>Correo de psicología</span>
+                <input type="email" [(ngModel)]="config.correo_psicologia" name="correoPsicologia" />
+              </label>
+              <label>
+                <span>Correo de dirección</span>
+                <input type="email" [(ngModel)]="config.correo_direccion" name="correoDireccion" />
+              </label>
+              <label>
+                <span>Teléfono de emergencia</span>
+                <input type="text" [(ngModel)]="config.telefono_emergencia" name="telefonoEmergencia" />
+              </label>
+            </div>
+            <button type="submit" class="sat-panel-btn" [disabled]="saving()">Guardar configuración</button>
+          </form>
+        </article>
+      }
+    }
+  }
+</section>

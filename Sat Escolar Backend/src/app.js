@@ -1,6 +1,7 @@
 const express = require("express");
 const cors    = require("cors");
 const helmet  = require("helmet");
+const fs      = require("fs");
 const { rateLimit, ipKeyGenerator } = require("express-rate-limit");
 const path    = require("path");
 require("dotenv").config();
@@ -18,7 +19,7 @@ const app = express();
 app.set("trust proxy", 1);
 app.disable("x-powered-by");
 
-// Cabeceras de seguridad. CSP desactivada: el frontend usa handlers inline (onclick).
+// Cabeceras de seguridad. CSP desactivada: el build de Angular inyecta estilos críticos inline.
 app.use(helmet({ contentSecurityPolicy: false }));
 
 // CORS: por defecto solo misma origen (el backend sirve el frontend).
@@ -53,11 +54,31 @@ app.use("/api/verification", verificationRoutes);
 app.get("/api/ping", (req, res) => res.json({ ok: true, mensaje: "SAT Escolar API funcionando ✅" }));
 
 
-// Frontend estático (despliegue de servicio único: misma origen que el API)
-const frontendDir = path.join(__dirname, "..", "..", "Sat Escolar Frontend");
-app.get("/alerta-docente/:slug", (req, res) => {
-  res.sendFile(path.join(frontendDir, "pages", "alerta-docente.html"));
+// Frontend Angular (despliegue de servicio único: misma origen que el API)
+const angularDir = process.env.ANGULAR_DIST
+  ? path.resolve(process.env.ANGULAR_DIST)
+  : path.join(__dirname, "..", "..", "Sat Escolar Angular", "dist", "sat-escolar-angular", "browser");
+const angularIndex = path.join(angularDir, "index.html");
+const angularDisponible = fs.existsSync(angularIndex);
+
+if (angularDisponible) {
+  app.use(express.static(angularDir, { index: false, maxAge: "1h" }));
+}
+
+// Fallback del SPA (history API). El API ya fue registrado arriba.
+app.get("*", (req, res, next) => {
+  if (req.path === "/api" || req.path.startsWith("/api/")) return next();
+  if (path.extname(req.path)) {
+    return res.status(404).type("text/plain").send("Recurso no encontrado");
+  }
+  if (!angularDisponible) {
+    return res
+      .status(503)
+      .type("text/plain")
+      .send("Frontend no compilado. Ejecuta: npm run angular:build");
+  }
+  res.set("Cache-Control", "no-cache");
+  return res.sendFile(angularIndex);
 });
-app.use(express.static(frontendDir, { maxAge: 0, etag: false, lastModified: false }));
 
 module.exports = app;

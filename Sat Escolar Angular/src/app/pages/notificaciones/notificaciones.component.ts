@@ -1,0 +1,132 @@
+import { ChangeDetectionStrategy, Component, OnInit, computed, inject, signal } from '@angular/core';
+import { ApiService } from '../../core/api.service';
+
+interface Notificacion {
+  id: number;
+  tipo?: string;
+  titulo?: string;
+  mensaje?: string;
+  leida?: boolean;
+  created_at?: string;
+}
+
+@Component({
+  selector: 'app-notificaciones',
+  templateUrl: './notificaciones.component.html',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+})
+export class NotificacionesComponent implements OnInit {
+  private readonly api = inject(ApiService);
+
+  readonly notificaciones = signal<Notificacion[]>([]);
+  readonly noLeidas = signal(0);
+  readonly loading = signal(true);
+  readonly saving = signal(false);
+  readonly error = signal('');
+  readonly showAll = signal(false);
+  readonly visibleCount = signal(5);
+
+  readonly visibles = computed(() => this.notificaciones().slice(0, this.visibleCount()));
+  readonly restantes = computed(() =>
+    Math.max(0, this.notificaciones().length - this.visibles().length),
+  );
+
+  ngOnInit(): void {
+    void this.cargar();
+  }
+
+  toggleFiltro(): void {
+    this.showAll.update((value) => !value);
+    this.visibleCount.set(5);
+    void this.cargar();
+  }
+
+  verMas(): void {
+    this.visibleCount.update((value) => value + 5);
+  }
+
+  async marcarLeida(id: number): Promise<void> {
+    if (this.saving()) return;
+    this.saving.set(true);
+    try {
+      await this.api.put(`/postgres/notificaciones/${id}/leida`, {});
+      await this.cargar();
+    } catch (error) {
+      this.error.set(this.mensajeError(error));
+    } finally {
+      this.saving.set(false);
+    }
+  }
+
+  async marcarTodas(): Promise<void> {
+    if (this.saving()) return;
+    this.saving.set(true);
+    try {
+      await this.api.put('/postgres/notificaciones/leidas', {});
+      await this.cargar();
+    } catch (error) {
+      this.error.set(this.mensajeError(error));
+    } finally {
+      this.saving.set(false);
+    }
+  }
+
+  tipoEtiqueta(tipo?: string): string {
+    const etiquetas: Record<string, string> = {
+      caso: 'Caso',
+      alerta: 'Alerta',
+      derivacion: 'Derivación',
+      rendimiento: 'Rendimiento',
+      cuestionario: 'Cuestionario',
+      asignacion: 'Asignación',
+      cuenta_creada: 'Cuenta',
+      caso_asignado: 'Asignación',
+      caso_derivado: 'Derivación',
+      caso_cerrado: 'Cierre',
+      caso_accion: 'Seguimiento',
+      derivacion_externa: 'Derivación externa',
+      alerta_riesgo: 'Alerta',
+    };
+    const clave = tipo?.trim();
+    if (!clave) return 'Aviso';
+    return (
+      etiquetas[clave] ??
+      clave
+        .replaceAll('_', ' ')
+        .replace(/\b\w/g, (letra) => letra.toUpperCase())
+    );
+  }
+
+  fecha(valor?: string): string {
+    if (!valor) return '';
+    const fecha = new Date(valor);
+    if (Number.isNaN(fecha.getTime())) return valor;
+    return fecha.toLocaleString('es-PE', { dateStyle: 'medium', timeStyle: 'short' });
+  }
+
+  private async cargar(): Promise<void> {
+    this.loading.set(true);
+    this.error.set('');
+    try {
+      const query = new URLSearchParams({ limite: '100' });
+      if (!this.showAll()) query.set('soloNoLeidas', 'true');
+      const [notificaciones, resumen] = await Promise.all([
+        this.api.get<Notificacion[]>(`/postgres/notificaciones?${query.toString()}`),
+        this.api
+          .get<{ no_leidas?: number }>('/postgres/notificaciones/resumen')
+          .catch(() => ({ no_leidas: 0 })),
+      ]);
+      this.notificaciones.set(Array.isArray(notificaciones) ? notificaciones : []);
+      this.noLeidas.set(Number(resumen.no_leidas) || 0);
+    } catch (error) {
+      this.notificaciones.set([]);
+      this.error.set(this.mensajeError(error));
+    } finally {
+      this.loading.set(false);
+    }
+  }
+
+  private mensajeError(error: unknown): string {
+    return error instanceof Error ? error.message : 'No se pudieron cargar las notificaciones.';
+  }
+}

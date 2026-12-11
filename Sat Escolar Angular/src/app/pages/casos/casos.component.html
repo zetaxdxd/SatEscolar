@@ -1,0 +1,428 @@
+<div class="sat-delta-page sat-casos-page">
+  @if (view() === 'lista') {
+    <div class="sat-casos-stats">
+      @for (stat of stats(); track stat.label) {
+        <div [class]="'sat-casos-stat ' + stat.color">
+          <span>{{ stat.label }}</span>
+          <strong>{{ stat.value }}</strong>
+        </div>
+      }
+    </div>
+
+    <section class="sat-delta-panel">
+      <div class="sat-delta-head">
+        <h2>Bandeja de casos</h2>
+        <span class="sat-casos-hint">{{ casos().length }} de {{ total() }} caso(s)</span>
+      </div>
+      <div class="sat-casos-filters">
+        <div>
+          <label for="casoBusqueda">Buscar</label>
+          <input
+            id="casoBusqueda"
+            name="casoBusqueda"
+            [(ngModel)]="filtroBusqueda"
+            placeholder="Estudiante, código..."
+            (keydown.enter)="cargar(true)"
+          />
+        </div>
+        <div>
+          <label for="casoEstadoFiltro">Estado</label>
+          <select id="casoEstadoFiltro" name="casoEstadoFiltro" [(ngModel)]="filtroEstado" (change)="cargar(true)">
+            <option value="">Todos</option>
+            <option value="nuevo">Nuevo</option>
+            <option value="asignado">Asignado</option>
+            <option value="en_atencion">En atención</option>
+            <option value="derivado">Derivado</option>
+            <option value="cerrado">Cerrado</option>
+          </select>
+        </div>
+        <div>
+          <label for="casoPrioridadFiltro">Prioridad</label>
+          <select id="casoPrioridadFiltro" name="casoPrioridadFiltro" [(ngModel)]="filtroPrioridad" (change)="cargar(true)">
+            <option value="">Todas</option>
+            <option value="critica">Crítica</option>
+            <option value="alta">Alta</option>
+            <option value="media">Media</option>
+            <option value="baja">Baja</option>
+          </select>
+        </div>
+        <button type="button" class="sat-delta-btn sat-delta-btn-primary" (click)="cargar(true)">
+          Filtrar
+        </button>
+      </div>
+    </section>
+
+    <section class="sat-delta-panel">
+      @if (loading()) {
+        <div class="sat-delta-empty">Cargando casos...</div>
+      } @else if (error()) {
+        <div class="sat-delta-empty sat-delta-empty-error">{{ error() }}</div>
+      } @else if (!casos().length) {
+        <div class="sat-delta-empty">No hay casos con los filtros seleccionados.</div>
+      } @else {
+        <div class="sat-casos-list">
+          @for (caso of casos(); track caso.id) {
+            <article
+              class="sat-casos-card"
+              role="button"
+              tabindex="0"
+              (click)="abrirCaso(caso.id)"
+              (keydown.enter)="abrirCaso(caso.id)"
+              (keydown.space)="abrirCaso(caso.id); $event.preventDefault()"
+            >
+              <div class="sat-casos-card-top">
+                <div>
+                  <h3>{{ nombreCompleto(caso) }}</h3>
+                  <p>
+                    {{ caso.seccion || 'Sin sección' }} · {{ caso.codigo || 'Sin código' }}
+                  </p>
+                </div>
+                <div class="sat-casos-badges">
+                  <span [class]="'sat-casos-badge ' + estadoClase(caso.estado_flujo)">
+                    {{ estadoLabel(caso.estado_flujo) }}
+                  </span>
+                  <span [class]="'sat-casos-prio ' + (caso.nivel_prioridad || 'media')">
+                    {{ prioridadLabel(caso.nivel_prioridad) }}
+                  </span>
+                </div>
+              </div>
+              <div class="sat-casos-card-meta">
+                <span>Responsable: {{ psicologoCaso(caso) || 'Sin asignar' }}</span>
+                <span>{{ caso.total_acciones || 0 }} acciones</span>
+                <span>{{ caso.total_derivaciones || 0 }} derivaciones</span>
+                @if (caso.vencido) {
+                  <span class="sat-casos-expired">Vencido</span>
+                }
+              </div>
+              <div class="sat-casos-card-foot">
+                <span>Actualizado: {{ fecha(caso.fecha_actualizacion || caso.fecha_creacion) }}</span>
+                <span>{{ caso.origen || 'manual' }}</span>
+              </div>
+            </article>
+          }
+        </div>
+
+        @if (restantes() > 0) {
+          <div class="sat-delta-more">
+            <button
+              type="button"
+              class="sat-delta-btn sat-delta-btn-light"
+              [disabled]="loadingMore()"
+              (click)="cargarMas()"
+            >
+              Ver más ({{ restantes() }})
+            </button>
+          </div>
+        }
+      }
+    </section>
+  } @else {
+    <div class="sat-casos-detail-head">
+      <button type="button" class="sat-delta-btn sat-delta-btn-light" (click)="volver()">
+        Volver a la bandeja
+      </button>
+    </div>
+
+    @if (detailLoading()) {
+      <section class="sat-delta-panel">
+        <div class="sat-delta-empty">Cargando caso...</div>
+      </section>
+    } @else if (detailError()) {
+      <section class="sat-delta-panel">
+        <div class="sat-delta-empty sat-delta-empty-error">{{ detailError() }}</div>
+      </section>
+    } @else if (detalle(); as data) {
+      <div class="sat-casos-detail-head">
+        <div class="sat-casos-detail-title">
+          <h2>{{ nombreCompleto(data.caso) }}</h2>
+          <p>
+            {{ data.caso.seccion || 'Sin sección' }} · {{ data.caso.codigo || 'Sin código' }} ·
+            Creado {{ fecha(data.caso.fecha_creacion) }}
+          </p>
+        </div>
+        <div class="sat-casos-badges">
+          <span [class]="'sat-casos-badge ' + estadoClase(data.caso.estado_flujo)">
+            {{ estadoLabel(data.caso.estado_flujo) }}
+          </span>
+          <span [class]="'sat-casos-prio ' + (data.caso.nivel_prioridad || 'media')">
+            {{ prioridadLabel(data.caso.nivel_prioridad) }}
+          </span>
+        </div>
+      </div>
+
+      @if (actionError()) {
+        <div class="sat-delta-panel sat-delta-empty-error">{{ actionError() }}</div>
+      }
+
+      @if (data.caso.descripcion) {
+        <section class="sat-delta-panel">
+          <h2>Motivo del caso</h2>
+          <p class="sat-casos-hint">{{ data.caso.descripcion }}</p>
+        </section>
+      }
+
+      @if (data.incidencia; as incidencia) {
+        <section class="sat-delta-panel">
+          <h2>Alerta de origen</h2>
+          <p class="sat-casos-hint">
+            Categoría: {{ incidencia.categoria_protocolo || '—' }} · Gravedad:
+            {{ incidencia.gravedad || '—' }}
+          </p>
+          <p class="sat-casos-hint">
+            Fecha: {{ incidencia.fecha_incidencia || '—' }} · Denuncia:
+            {{ incidencia.requiere_denuncia ? 'Sí' : 'No / por evaluar' }}
+          </p>
+          @if (data.archivos; as archivos) {
+            @if (archivos.length) {
+              <div>
+                @for (archivo of archivos; track archivo.id) {
+                  <span class="sat-casos-file">{{ archivo.nombre_archivo }}</span>
+                }
+              </div>
+            }
+          }
+        </section>
+      }
+
+      <section class="sat-delta-panel">
+        <div class="sat-delta-head">
+          <h2>Gestión del caso</h2>
+          <span class="sat-casos-hint">
+            {{ data.caso.plazo_atencion ? 'Plazo: ' + fecha(data.caso.plazo_atencion) : 'Sin plazo' }}
+          </span>
+        </div>
+        <div class="sat-casos-gestion">
+          <div>
+            <label for="casoPsicologo">Psicólogo asignado</label>
+            <select
+              id="casoPsicologo"
+              name="casoPsicologo"
+              [ngModel]="psicologoSeleccionado"
+              (ngModelChange)="psicologoSeleccionado = $event"
+            >
+              <option [ngValue]="null">Sin asignar</option>
+              @for (psicologo of psicologos(); track psicologo.id) {
+                <option [ngValue]="psicologo.id">
+                  {{ psicologo.nombres }} {{ psicologo.apellidos }} ({{ psicologo.carga || 0 }})
+                </option>
+              }
+            </select>
+            <button
+              type="button"
+              class="sat-delta-btn sat-delta-btn-primary"
+              [disabled]="saving()"
+              (click)="asignar()"
+            >
+              Asignar
+            </button>
+          </div>
+          <div>
+            <label for="casoEstado">Estado</label>
+            <select
+              id="casoEstado"
+              name="casoEstado"
+              [ngModel]="casoEstado"
+              (ngModelChange)="casoEstado = $event"
+            >
+              <option value="nuevo">Nuevo</option>
+              <option value="asignado">Asignado</option>
+              <option value="en_atencion">En atención</option>
+              <option value="derivado">Derivado</option>
+              <option value="cerrado">Cerrado</option>
+            </select>
+            <button
+              type="button"
+              class="sat-delta-btn sat-delta-btn-light"
+              [disabled]="saving()"
+              (click)="cambiarEstado()"
+            >
+              Actualizar
+            </button>
+          </div>
+          @if (isDirector()) {
+            <div class="sat-casos-full">
+              <p class="sat-casos-hint">
+                Dirección ve el resumen del caso. Las acciones clínicas y descripciones reservadas
+                son visibles para el psicólogo asignado.
+              </p>
+            </div>
+          }
+        </div>
+      </section>
+
+      @if (!isDirector()) {
+        <section class="sat-delta-panel">
+          <h2>Registrar acción</h2>
+          <div class="sat-casos-form sat-casos-form-grid">
+            <div>
+              <label for="accionTipo">Tipo</label>
+              <input
+                id="accionTipo"
+                name="accionTipo"
+                [(ngModel)]="accionTipo"
+                placeholder="Entrevista, observación, acuerdo..."
+              />
+            </div>
+            <div>
+              <label for="accionFecha">Próxima fecha (opcional)</label>
+              <input id="accionFecha" name="accionFecha" type="date" [(ngModel)]="accionFecha" />
+            </div>
+            <div class="sat-casos-full">
+              <label for="accionDescripcion">Descripción</label>
+              <textarea
+                id="accionDescripcion"
+                name="accionDescripcion"
+                [(ngModel)]="accionDescripcion"
+                placeholder="Describe la intervención realizada..."
+              ></textarea>
+            </div>
+            <div class="sat-casos-full">
+              <label for="accionAcuerdos">Acuerdos</label>
+              <textarea
+                id="accionAcuerdos"
+                name="accionAcuerdos"
+                [(ngModel)]="accionAcuerdos"
+                placeholder="Compromisos y acuerdos..."
+              ></textarea>
+            </div>
+          </div>
+          <button
+            type="button"
+            class="sat-delta-btn sat-delta-btn-primary"
+            [disabled]="saving()"
+            (click)="registrarAccion()"
+          >
+            Guardar acción
+          </button>
+        </section>
+      }
+
+      @if (!isDirector() || (data.acciones?.length ?? 0) > 0) {
+        <section class="sat-delta-panel">
+          <h2>Historial de acciones ({{ data.acciones?.length || 0 }})</h2>
+          @if (data.acciones; as acciones) {
+            @if (!acciones.length) {
+              <p class="sat-casos-hint">Sin acciones registradas.</p>
+            } @else {
+              <div class="sat-casos-timeline">
+                @for (accion of acciones; track accion.id) {
+                  <div class="sat-casos-timeline-item">
+                    <div class="sat-casos-timeline-dot"></div>
+                    <div>
+                      <strong>{{ accion.tipo_intervencion || 'Acción' }}</strong>
+                      <p>{{ accion.descripcion || '' }}</p>
+                      @if (accion.acuerdos) {
+                        <p><b>Acuerdos:</b> {{ accion.acuerdos }}</p>
+                      }
+                      <small>
+                        {{ fecha(accion.fecha_intervencion) }} · {{ autorAccion(accion) }}
+                      </small>
+                    </div>
+                  </div>
+                }
+              </div>
+            }
+          } @else {
+            <p class="sat-casos-hint">Sin acciones registradas.</p>
+          }
+        </section>
+      }
+
+      @if (!isDirector()) {
+        <section class="sat-delta-panel">
+          <h2>Derivar caso</h2>
+          <div class="sat-casos-form sat-casos-form-grid">
+            <div>
+              <label for="derivDestino">Destino</label>
+              <select id="derivDestino" name="derivDestino" [(ngModel)]="derivDestino">
+                <option value="psicologo">Psicología</option>
+                <option value="tutor">Tutoría</option>
+                <option value="direccion">Dirección</option>
+                <option value="externa">Institución externa</option>
+              </select>
+            </div>
+            <div>
+              <label for="derivTipo">Tipo</label>
+              <select id="derivTipo" name="derivTipo" [(ngModel)]="derivTipo">
+                <option value="interna">Interna</option>
+                <option value="externa">Externa</option>
+              </select>
+            </div>
+            <div class="sat-casos-full">
+              <label for="derivMotivo">Motivo</label>
+              <textarea
+                id="derivMotivo"
+                name="derivMotivo"
+                [(ngModel)]="derivMotivo"
+                placeholder="Motivo de la derivación..."
+              ></textarea>
+            </div>
+            @if (derivEsExterna) {
+              <div>
+                <label for="derivInstitucion">Institución</label>
+                <input
+                  id="derivInstitucion"
+                  name="derivInstitucion"
+                  [(ngModel)]="derivInstitucion"
+                  placeholder="Centro de salud, DEMUNA..."
+                />
+              </div>
+              <div>
+                <label for="derivContacto">Contacto</label>
+                <input
+                  id="derivContacto"
+                  name="derivContacto"
+                  [(ngModel)]="derivContacto"
+                  placeholder="Teléfono o correo"
+                />
+              </div>
+              <div class="sat-casos-full">
+                <label for="derivReferencia">Referencia</label>
+                <input
+                  id="derivReferencia"
+                  name="derivReferencia"
+                  [(ngModel)]="derivReferencia"
+                  placeholder="N.º de referencia u oficio"
+                />
+              </div>
+            }
+          </div>
+          <button
+            type="button"
+            class="sat-delta-btn sat-delta-btn-primary"
+            [disabled]="saving()"
+            (click)="derivar()"
+          >
+            Registrar derivación
+          </button>
+        </section>
+      }
+
+      @if (!isDirector() || (data.derivaciones?.length ?? 0) > 0) {
+        <section class="sat-delta-panel">
+          <h2>Derivaciones ({{ data.derivaciones?.length || 0 }})</h2>
+          @if (data.derivaciones; as derivaciones) {
+            @if (!derivaciones.length) {
+              <p class="sat-casos-hint">Sin derivaciones registradas.</p>
+            } @else {
+              @for (derivacion of derivaciones; track derivacion.id) {
+                <div class="sat-casos-derivacion">
+                  <strong>{{ destinoLabel(derivacion.destino) }}</strong> · {{ derivacion.estado }}
+                  <p>{{ derivacion.motivo || '' }}</p>
+                  <small>
+                    {{ fecha(derivacion.fecha_derivacion) }}
+                    @if (derivacion.institucion) {
+                      · {{ derivacion.institucion }}
+                    }
+                  </small>
+                </div>
+              }
+            }
+          } @else {
+            <p class="sat-casos-hint">Sin derivaciones registradas.</p>
+          }
+        </section>
+      }
+    }
+  }
+</div>

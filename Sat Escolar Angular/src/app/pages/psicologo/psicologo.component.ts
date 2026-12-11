@@ -1,0 +1,1331 @@
+import {
+  ChangeDetectionStrategy,
+  Component,
+  DestroyRef,
+  OnInit,
+  computed,
+  inject,
+  signal,
+} from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { FormsModule } from '@angular/forms';
+import { ActivatedRoute } from '@angular/router';
+import { ApiService } from '../../core/api.service';
+import { AuthService } from '../../core/auth.service';
+
+interface Seccion {
+  id: number;
+  nivel?: string;
+  grado?: string;
+  letra?: string;
+  nombre?: string;
+  dia_tutoria?: number | null;
+  tutor_nombres?: string;
+  tutor_apellidos?: string;
+  total_estudiantes?: number;
+}
+
+interface Dashboard {
+  secciones?: Seccion[];
+  totalEstudiantes?: number;
+  totalFormularios?: number;
+  totalSecciones?: number;
+  totalAlertas?: number;
+}
+
+interface SesionesHoy {
+  dia?: string;
+  fecha?: string;
+  sesiones?: Seccion[];
+}
+
+interface Alerta {
+  id: number;
+  tipo?: string;
+  nivel?: string;
+  mensaje?: string;
+  estado?: string;
+  creada_en?: string;
+  atendida_en?: string;
+  motivos?: unknown;
+  puntaje_global?: number;
+  estudiante_id?: number;
+  nombres?: string;
+  apellidos?: string;
+  correo?: string;
+  seccion?: string;
+  grado?: string;
+  letra?: string;
+}
+
+interface AlertasRespuesta {
+  alertas?: Alerta[];
+  pendientes?: number;
+}
+
+interface PreguntaFormulario {
+  id: number;
+  pregunta?: string;
+  tipo?: string;
+  opciones?: string[];
+}
+
+interface Formulario {
+  id: number;
+  titulo?: string;
+  descripcion?: string;
+  nivel?: string;
+  grado?: string | null;
+  seccion?: string | null;
+  activo?: boolean;
+  es_validado?: boolean;
+  created_at?: string;
+  preguntas?: PreguntaFormulario[];
+}
+
+interface PreguntaDraft {
+  pregunta: string;
+  tipo: 'cerrada' | 'abierta' | 'likert';
+  opciones: string;
+}
+
+interface RespuestaResumen {
+  formulario_id?: number;
+  estudiante_id?: number;
+  nombres?: string;
+  apellidos?: string;
+  correo?: string;
+  fecha_respuesta?: string;
+  created_at?: string;
+  puntaje_promedio?: number;
+  puntaje_total?: number;
+  nivel_puntaje?: string;
+}
+
+interface RespuestaItem {
+  pregunta?: string;
+  respuesta?: string;
+  tipo?: string;
+  puntaje_riesgo?: number | null;
+  opcion_texto?: string;
+}
+
+interface DetalleRespuesta {
+  formulario_titulo?: string;
+  nombres?: string;
+  apellidos?: string;
+  correo?: string;
+  fecha_respuesta?: string;
+  respuestas?: RespuestaItem[];
+  evaluacion?: {
+    nivel?: string;
+    puntaje?: number;
+    recomendacion?: string;
+    [key: string]: unknown;
+  } | null;
+}
+
+interface TestValidado {
+  codigo: string;
+  nombre?: string;
+  descripcion?: string;
+  autor?: string;
+  num_preguntas?: number;
+  tiempo?: string;
+  validacion?: string;
+  puntaje_max?: number;
+  tipo?: string;
+}
+
+interface ChatConversacion {
+  tipo: 'estudiante' | 'docente' | string;
+  participante_id: number;
+  seccion?: string;
+  nivel_educativo?: string;
+  grado?: string;
+  letra?: string;
+  no_leidos?: number;
+  ultimo_mensaje?: string;
+  ultimo_contenido?: string;
+}
+
+interface ChatMensajesRespuesta {
+  tipo?: string;
+  etiqueta?: string;
+  mensajes?: ChatMensaje[];
+}
+
+interface ChatMensaje {
+  id: number;
+  remitente?: string;
+  contenido?: string;
+  creado_en?: string;
+}
+
+interface CasoSeguimiento {
+  caso_id?: number;
+  estado?: string;
+  estado_etiqueta?: string;
+  nivel_prioridad?: string;
+  fecha_creacion?: string;
+  fecha_actualizacion?: string;
+  psicologo_nombres?: string;
+  psicologo_apellidos?: string;
+  estudiante_id: number;
+  nombres?: string;
+  apellidos?: string;
+  correo?: string;
+  seccion?: string;
+  grado?: string;
+  letra?: string;
+}
+
+interface Intervencion {
+  id: number;
+  tipo_intervencion?: string;
+  descripcion?: string;
+  acuerdos?: string;
+  fecha_intervencion?: string;
+  proxima_fecha?: string;
+  estado_emocional?: string;
+  psicologo_nombres?: string;
+  psicologo_apellidos?: string;
+}
+
+interface HistorialSeguimiento {
+  estudiante?: {
+    id?: number;
+    nombres?: string;
+    apellidos?: string;
+    correo?: string;
+    nivel?: string;
+    grado?: string;
+    letra?: string;
+    seccion?: string;
+  } | null;
+  caso?: {
+    id?: number;
+    estado?: string;
+    estado_etiqueta?: string;
+    nivel_prioridad?: string;
+    fecha_creacion?: string;
+    fecha_actualizacion?: string;
+    psicologo_nombres?: string;
+    psicologo_apellidos?: string;
+  } | null;
+  seguimiento_activo?: boolean;
+  historial?: Intervencion[];
+}
+
+interface Derivacion {
+  id: number;
+  estudiante_id?: number;
+  nombres?: string;
+  apellidos?: string;
+  estudiante_correo?: string;
+  grado?: string;
+  letra?: string;
+  nivel?: string;
+  destino?: string;
+  estado?: string;
+  motivo?: string;
+  informe?: string;
+  fecha_derivacion?: string;
+  atendida_en?: string;
+  origen_correo?: string;
+  origen_rol?: string;
+}
+
+interface Estudiante {
+  id: number;
+  nombres?: string;
+  apellidos?: string;
+  correo?: string;
+  nivel?: string;
+  grado?: string;
+  letra?: string;
+  seccion?: string;
+  seccion_id?: number;
+  activo?: boolean;
+  nivel_riesgo?: string;
+  estado_caso?: string;
+}
+
+interface Prediccion {
+  id?: number;
+  nivel_riesgo_predicho?: string;
+  confianza?: number;
+  modelo?: string;
+  resumen?: string;
+  rasgos_adolescente?: string;
+  created_at?: string;
+  comportamientos_predichos?: {
+    comportamiento?: string;
+    probabilidad?: string;
+    horizonte?: string;
+    justificacion?: string;
+  }[];
+  factores_contribuyentes?: {
+    factor?: string;
+    impacto?: string;
+    descripcion?: string;
+  }[];
+  recomendaciones?: {
+    accion?: string;
+    prioridad?: string;
+    responsable?: string;
+    plazo?: string;
+  }[];
+  tendencia_principal?: {
+    rama?: string;
+    confianza?: number;
+    justificacion?: string;
+  } | null;
+  tendencias?: Record<string, number> | null;
+}
+
+interface PrediccionRespuesta {
+  prediccion?: Prediccion;
+}
+
+interface Documento {
+  id: number;
+  tipo?: string;
+  tipo_label?: string;
+  correlativo?: number;
+  fecha_registro?: string;
+  estudiante_id?: number;
+  nombres?: string;
+  apellidos?: string;
+  correo?: string;
+  grado?: string;
+  letra?: string;
+  nivel?: string;
+  origen?: string;
+}
+
+interface FormatoExpediente {
+  id: number;
+  tipo?: string;
+  correlativo?: number;
+  fecha_registro?: string;
+  estado?: string;
+  archivo_nombre?: string;
+  archivo_tipo?: string;
+}
+
+interface HistorialExpediente {
+  perfil?: {
+    dni?: string;
+    fecha_nacimiento?: string;
+    direccion?: string;
+    telefono?: string;
+    con_quien_vive?: string;
+    antecedentes?: string | null;
+    apoderado_nombre?: string;
+    apoderado_telefono?: string;
+    nee?: string;
+  } | null;
+  perfil_completado?: boolean;
+  estudiante?: Estudiante | null;
+  incidencias?: {
+    id: number;
+    fecha_incidencia?: string;
+    tipo?: string;
+    descripcion?: string;
+    observacion?: string;
+  }[];
+  derivaciones?: Derivacion[];
+}
+
+interface IncidenteReporte {
+  id: number;
+  descripcion?: string;
+  estado?: string;
+  leido?: boolean;
+  fecha?: string;
+  seccion?: string;
+  nombre_archivo?: string;
+  foto_base64?: string;
+}
+
+interface IncidenciaCreada {
+  tipo: string;
+  descripcion: string;
+  observacion: string;
+  derivarA: string;
+  motivo: string;
+}
+
+const DIAS = ['Domingo', 'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado'];
+
+@Component({
+  selector: 'app-psicologo',
+  imports: [FormsModule],
+  templateUrl: './psicologo.component.html',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+})
+export class PsicologoComponent implements OnInit {
+  readonly auth = inject(AuthService);
+  private readonly api = inject(ApiService);
+  private readonly route = inject(ActivatedRoute);
+  private readonly destroyRef = inject(DestroyRef);
+
+  readonly section = signal('ps-inicio');
+  readonly loading = signal(true);
+  readonly cargando = signal(false);
+  readonly saving = signal(false);
+  readonly error = signal('');
+  readonly notice = signal('');
+
+  readonly dashboard = signal<Dashboard | null>(null);
+  readonly sesionesHoy = signal<SesionesHoy | null>(null);
+  readonly alertas = signal<Alerta[]>([]);
+  readonly alertasHistorial = signal<Alerta[]>([]);
+  readonly mostrarHistorial = signal(false);
+  readonly secciones = signal<Seccion[]>([]);
+  readonly estudiantes = signal<Estudiante[]>([]);
+
+  readonly formularios = signal<Formulario[]>([]);
+  readonly respuestas = signal<RespuestaResumen[]>([]);
+  readonly formularioSeleccionado = signal<Formulario | null>(null);
+  readonly respuestasFormulario = signal<RespuestaResumen[]>([]);
+  readonly respuestaDetalle = signal<DetalleRespuesta | null>(null);
+
+  readonly tests = signal<TestValidado[]>([]);
+  readonly testSeleccionado = signal<TestValidado | null>(null);
+
+  readonly conversaciones = signal<ChatConversacion[]>([]);
+  readonly conversacion = signal<ChatConversacion | null>(null);
+  readonly mensajes = signal<ChatMensaje[]>([]);
+
+  readonly casos = signal<CasoSeguimiento[]>([]);
+  readonly segVista = signal<'lista' | 'nuevo' | 'detalle'>('lista');
+  readonly segSeccion = signal<Seccion | null>(null);
+  readonly segDetalle = signal<HistorialSeguimiento | null>(null);
+
+  readonly derivaciones = signal<Derivacion[]>([]);
+
+  readonly prediccion = signal<Prediccion | null>(null);
+  readonly prediccionHistorial = signal<Prediccion[]>([]);
+  readonly predSeccionId = signal<number | null>(null);
+  readonly predEstudianteId = signal<number | null>(null);
+
+  readonly documentos = signal<Documento[]>([]);
+  readonly docFecha = signal(this.hoy());
+
+  readonly incidentes = signal<IncidenteReporte[]>([]);
+  readonly incidenteDetalle = signal<IncidenteReporte | null>(null);
+  readonly incBusqueda = signal('');
+  readonly incEstudiante = signal<Estudiante | null>(null);
+
+  readonly expBusqueda = signal('');
+  readonly expEstudiante = signal<Estudiante | null>(null);
+  readonly expHistorial = signal<HistorialExpediente | null>(null);
+  readonly expFormatos = signal<FormatoExpediente[]>([]);
+
+  readonly grados = computed(() => {
+    const values = this.secciones()
+      .map((seccion) => seccion.grado)
+      .filter((grado): grado is string => Boolean(grado));
+    return [...new Set(values)];
+  });
+
+  readonly sesionesDeHoy = computed(() => this.sesionesHoy()?.sesiones ?? []);
+
+  readonly estudiantesDeSeccion = computed(() => {
+    const seccion = this.segSeccion();
+    if (!seccion) return [];
+    return this.estudiantes().filter((estudiante) => estudiante.seccion_id === seccion.id);
+  });
+
+  readonly estudiantesPrediccion = computed(() => {
+    const seccionId = this.predSeccionId();
+    if (!seccionId) return [];
+    return this.estudiantes().filter((estudiante) => estudiante.seccion_id === seccionId);
+  });
+
+  readonly estudiantesExpediente = computed(() => {
+    const query = this.expBusqueda().trim().toLowerCase();
+    const lista = this.estudiantes();
+    if (!query) return lista.slice(0, 12);
+    return lista
+      .filter((estudiante) =>
+        `${estudiante.nombres ?? ''} ${estudiante.apellidos ?? ''}`.toLowerCase().includes(query),
+      )
+      .slice(0, 15);
+  });
+
+  readonly sugerenciasIncidencia = computed(() => {
+    if (this.incEstudiante()) return [];
+    const query = this.incBusqueda().trim().toLowerCase();
+    if (query.length < 2) return [];
+    return this.estudiantes()
+      .filter((estudiante) =>
+        `${estudiante.nombres ?? ''} ${estudiante.apellidos ?? ''}`.toLowerCase().includes(query),
+      )
+      .slice(0, 8);
+  });
+
+  formulario = { titulo: '', grado: '', seccion: '', descripcion: '' };
+  nuevaPregunta: PreguntaDraft = { pregunta: '', tipo: 'cerrada', opciones: '' };
+  preguntas: PreguntaDraft[] = [];
+
+  testGrado = '';
+  testSeccion = '';
+
+  respuestaChat = '';
+
+  seguimiento = {
+    estado: 'abierto',
+    prioridad: 'media',
+    tipo: 'Entrevista',
+    descripcion: '',
+    acuerdos: '',
+    proximaFecha: '',
+  };
+
+  prediccionRasgos = '';
+
+  incidencia: IncidenciaCreada = {
+    tipo: '',
+    descripcion: '',
+    observacion: '',
+    derivarA: '',
+    motivo: '',
+  };
+
+  readonly tiposIncidencia = [
+    { value: 'tardanza_reiterada', label: 'Tardanza reiterada' },
+    { value: 'falta_injustificada', label: 'Falta injustificada' },
+    { value: 'agresion', label: 'Agresión' },
+    { value: 'vandalismo', label: 'Vandalismo' },
+    { value: 'consumo_sospecha', label: 'Consumo sospecha' },
+    { value: 'desinteres', label: 'Desinterés' },
+    { value: 'otro', label: 'Otro' },
+  ];
+
+  readonly dias = DIAS;
+
+  ngOnInit(): void {
+    this.route.paramMap
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe((params) => {
+        const section = params.get('section') || 'ps-inicio';
+        this.section.set(section);
+        this.error.set('');
+        this.notice.set('');
+        void this.cargarSeccion(section);
+      });
+  }
+
+  tituloSeccion(): string {
+    const titulos: Record<string, string> = {
+      'ps-inicio': 'Panel psicopedagógico',
+      'ps-respuestas': 'Respuestas de cuestionarios',
+      'ps-formularios': 'Formularios',
+      'ps-tests-validados': 'Tests validados',
+      'ps-alertas': 'Alertas de riesgo',
+      'ps-chat': 'Chat anónimo',
+      'ps-seguimiento': 'Seguimiento de casos',
+      'ps-predicciones': 'Predicciones con IA',
+      'ps-derivaciones': 'Derivaciones',
+      'ps-expediente': 'Expediente del estudiante',
+      'ps-documentacion': 'Documentación diaria',
+      'ps-incidencias': 'Incidencias reportadas',
+    };
+    return titulos[this.section()] ?? 'Panel psicopedagógico';
+  }
+
+  subtituloSeccion(): string {
+    const subtitulos: Record<string, string> = {
+      'ps-inicio': 'Visión general de casos, sesiones y alertas.',
+      'ps-respuestas': 'Revisa las respuestas de los cuestionarios aplicados.',
+      'ps-formularios': 'Crea y administra los formularios de psicología.',
+      'ps-tests-validados': 'Habilita tests breves con puntaje automático.',
+      'ps-alertas': 'Atiende las alertas generadas por el motor de riesgo.',
+      'ps-chat': 'Responde los mensajes anónimos de estudiantes y docentes.',
+      'ps-seguimiento': 'Registra intervenciones y el estado de cada caso.',
+      'ps-predicciones': 'Genera análisis predictivos con apoyo de IA.',
+      'ps-derivaciones': 'Estudiantes derivados a psicología.',
+      'ps-expediente': 'Historial, incidencias y documentos del estudiante.',
+      'ps-documentacion': 'Respaldo diario de documentos generados.',
+      'ps-incidencias': 'Reportes anónimos recibidos.',
+    };
+    return subtitulos[this.section()] ?? '';
+  }
+
+  nombreSeccion(seccion?: Seccion | null): string {
+    if (!seccion) return '';
+    return seccion.nombre || `${seccion.grado ?? ''} ${seccion.letra ?? ''}`.trim();
+  }
+
+  nombreEstudiante(estudiante?: Estudiante | null): string {
+    if (!estudiante) return '';
+    return `${estudiante.nombres ?? ''} ${estudiante.apellidos ?? ''}`.trim();
+  }
+
+  seccionEstudiante(estudiante?: Estudiante | null): string {
+    if (!estudiante) return '';
+    return (
+      estudiante.seccion ||
+      `${estudiante.grado ?? ''} ${estudiante.letra ?? ''}`.trim() ||
+      'Sin sección'
+    );
+  }
+
+  fecha(valor?: string, conHora = false): string {
+    if (!valor) return '—';
+    const fecha = new Date(valor);
+    if (Number.isNaN(fecha.getTime())) return valor.slice(0, 16).replace('T', ' ');
+    return fecha.toLocaleString('es-PE', conHora
+      ? { dateStyle: 'medium', timeStyle: 'short' }
+      : { dateStyle: 'medium' });
+  }
+
+  nivelClase(nivel?: string): string {
+    const valor = String(nivel ?? '').toLowerCase();
+    if (valor.includes('alto') || valor.includes('crítica') || valor.includes('critica')) return 'alto';
+    if (valor.includes('medio') || valor.includes('moderado') || valor.includes('alta')) return 'medio';
+    return 'bajo';
+  }
+
+  motivoAlerta(alerta: Alerta): string {
+    let motivos = alerta.motivos;
+    if (typeof motivos === 'string') {
+      try {
+        motivos = JSON.parse(motivos);
+      } catch {
+        motivos = [];
+      }
+    }
+    if (Array.isArray(motivos) && motivos.length) {
+      return `${alerta.tipo ? alerta.tipo + ': ' : ''}${String(motivos[0])}`;
+    }
+    return alerta.mensaje || alerta.tipo || 'Alerta de riesgo';
+  }
+
+  gradoSeccion(seccion?: Seccion | null): string {
+    if (!seccion) return '';
+    return `${seccion.grado ?? ''} ${seccion.letra ?? ''}`.trim();
+  }
+
+  seccionesDelGrado(grado: string): Seccion[] {
+    return this.secciones().filter((seccion) => seccion.grado === grado);
+  }
+
+  respuestaNivel(respuesta: RespuestaResumen): string {
+    return respuesta.nivel_puntaje || 'Bajo';
+  }
+
+  respuestaPuntaje(respuesta: RespuestaResumen): number {
+    return Number(respuesta.puntaje_promedio ?? respuesta.puntaje_total ?? 0);
+  }
+
+  nivelPrediccion(prediccion: Prediccion | null): string {
+    return prediccion?.nivel_riesgo_predicho || 'Medio';
+  }
+
+  ramaPrediccion(prediccion: Prediccion | null): string {
+    const rama = prediccion?.tendencia_principal?.rama ?? '';
+    const etiquetas: Record<string, string> = {
+      alcoholismo: 'Alcoholismo',
+      drogadiccion: 'Drogadicción',
+      violencia_familiar: 'Violencia familiar',
+      vandalismo: 'Vandalismo',
+      sin_senal_clara: 'Sin señal clara',
+      'sin_señal_clara': 'Sin señal clara',
+    };
+    return etiquetas[rama] ?? rama;
+  }
+
+  tendencias(prediccion: Prediccion | null): { label: string; value: number }[] {
+    const data = prediccion?.tendencias;
+    if (!data) return [];
+    return Object.entries({
+      alcohol: 'Alcohol',
+      droga: 'Droga',
+      violencia_familiar: 'Violencia familiar',
+      vandalismo: 'Vandalismo',
+    }).map(([key, label]) => ({ label, value: Number(data[key] ?? 0) }));
+  }
+
+  async atenderAlerta(alerta: Alerta): Promise<void> {
+    await this.ejecutar(async () => {
+      await this.api.post(`/postgres/psicologia/alertas/${alerta.id}/atender`, {});
+      this.notice.set('Alerta atendida.');
+      await Promise.all([this.cargarAlertas(), this.cargarDashboard()]);
+    });
+  }
+
+  async toggleHistorial(): Promise<void> {
+    const abrir = !this.mostrarHistorial();
+    this.mostrarHistorial.set(abrir);
+    if (abrir && !this.alertasHistorial().length) {
+      try {
+        const data = await this.api.get<AlertasRespuesta>(
+          '/postgres/psicologia/alertas?estado=atendida',
+        );
+        this.alertasHistorial.set(Array.isArray(data.alertas) ? data.alertas : []);
+      } catch (error) {
+        this.error.set(this.mensajeError(error));
+      }
+    }
+  }
+
+  agregarPregunta(): void {
+    const pregunta = this.nuevaPregunta.pregunta.trim();
+    if (!pregunta) {
+      this.error.set('Escribe la pregunta.');
+      return;
+    }
+    if (this.nuevaPregunta.tipo === 'cerrada') {
+      const opciones = this.nuevaPregunta.opciones
+        .split('|')
+        .map((opcion) => opcion.trim())
+        .filter(Boolean);
+      if (opciones.length < 2) {
+        this.error.set('Las preguntas cerradas necesitan al menos 2 opciones separadas por "|".');
+        return;
+      }
+    }
+    this.error.set('');
+    this.preguntas = [
+      ...this.preguntas,
+      { ...this.nuevaPregunta, pregunta },
+    ];
+    this.nuevaPregunta = { pregunta: '', tipo: 'cerrada', opciones: '' };
+  }
+
+  quitarPregunta(index: number): void {
+    this.preguntas = this.preguntas.filter((_, posicion) => posicion !== index);
+  }
+
+  async guardarFormulario(): Promise<void> {
+    if (!this.formulario.titulo.trim()) {
+      this.error.set('Escribe un título.');
+      return;
+    }
+    if (!this.preguntas.length) {
+      this.error.set('Agrega al menos una pregunta.');
+      return;
+    }
+    await this.ejecutar(async () => {
+      const preguntas = this.preguntas.map((pregunta) => ({
+        pregunta: pregunta.pregunta,
+        tipo: pregunta.tipo,
+        opciones:
+          pregunta.tipo === 'cerrada'
+            ? pregunta.opciones
+                .split('|')
+                .map((opcion) => opcion.trim())
+                .filter(Boolean)
+            : pregunta.tipo === 'likert'
+              ? ['1', '2', '3', '4', '5']
+              : [],
+      }));
+      await this.api.post('/postgres/formularios-psicologicos', {
+        titulo: this.formulario.titulo.trim(),
+        descripcion: this.formulario.descripcion.trim() || null,
+        nivel: 'Secundaria',
+        grado: this.formulario.grado || null,
+        seccion: this.formulario.seccion || null,
+        preguntas,
+      });
+      this.notice.set('Formulario creado.');
+      this.formulario = { titulo: '', grado: '', seccion: '', descripcion: '' };
+      this.preguntas = [];
+      await this.cargarFormularios();
+    });
+  }
+
+  async eliminarFormulario(formulario: Formulario): Promise<void> {
+    if (!window.confirm(`¿Eliminar el formulario "${formulario.titulo ?? ''}"?`)) return;
+    await this.ejecutar(async () => {
+      await this.api.delete(`/postgres/formularios-psicologicos/${formulario.id}`);
+      this.notice.set('Formulario eliminado.');
+      await this.cargarFormularios();
+    });
+  }
+
+  async abrirRespuestas(formulario: Formulario): Promise<void> {
+    this.formularioSeleccionado.set(formulario);
+    this.respuestaDetalle.set(null);
+    this.respuestasFormulario.set(
+      this.respuestas().filter((respuesta) => respuesta.formulario_id === formulario.id),
+    );
+  }
+
+  volverRespuestas(): void {
+    this.formularioSeleccionado.set(null);
+    this.respuestasFormulario.set([]);
+    this.respuestaDetalle.set(null);
+  }
+
+  async verRespuesta(respuesta: RespuestaResumen): Promise<void> {
+    const formulario = this.formularioSeleccionado();
+    if (!formulario || !respuesta.estudiante_id) return;
+    try {
+      this.cargando.set(true);
+      const data = await this.api.get<DetalleRespuesta>(
+        `/postgres/psicologia/formularios/${formulario.id}/estudiantes/${respuesta.estudiante_id}/respuestas`,
+      );
+      this.respuestaDetalle.set(data);
+    } catch (error) {
+      this.error.set(this.mensajeError(error));
+    } finally {
+      this.cargando.set(false);
+    }
+  }
+
+  volverDetalleRespuesta(): void {
+    this.respuestaDetalle.set(null);
+  }
+
+  seleccionarTest(test: TestValidado): void {
+    this.testSeleccionado.set(test);
+    this.testGrado = '';
+    this.testSeccion = '';
+  }
+
+  cerrarTest(): void {
+    this.testSeleccionado.set(null);
+  }
+
+  async habilitarTest(): Promise<void> {
+    const test = this.testSeleccionado();
+    if (!test) return;
+    if (!this.testGrado || !this.testSeccion) {
+      this.error.set('Selecciona grado y sección.');
+      return;
+    }
+    await this.ejecutar(async () => {
+      const data = await this.api.post<{ mensaje?: string }>(
+        '/postgres/psicologia/tests-validados/habilitar',
+        { codigo: test.codigo, grado: this.testGrado, seccion: this.testSeccion },
+      );
+      this.notice.set(data.mensaje || `Test ${test.codigo} habilitado.`);
+      this.testSeleccionado.set(null);
+      await Promise.all([this.cargarFormularios(), this.cargarTests()]);
+    });
+  }
+
+  async abrirConversacion(conversacion: ChatConversacion): Promise<void> {
+    this.conversacion.set(conversacion);
+    this.mensajes.set([]);
+    this.respuestaChat = '';
+    try {
+      this.cargando.set(true);
+      const data = await this.api.get<ChatMensajesRespuesta>(
+        `/postgres/psicologia/mensajes/${conversacion.tipo}/${conversacion.participante_id}`,
+      );
+      this.mensajes.set(Array.isArray(data.mensajes) ? data.mensajes : []);
+    } catch (error) {
+      this.error.set(this.mensajeError(error));
+    } finally {
+      this.cargando.set(false);
+    }
+  }
+
+  cerrarConversacion(): void {
+    this.conversacion.set(null);
+    this.mensajes.set([]);
+  }
+
+  async responderChat(): Promise<void> {
+    const conversacion = this.conversacion();
+    const contenido = this.respuestaChat.trim();
+    if (!conversacion || !contenido) return;
+    await this.ejecutar(async () => {
+      await this.api.post(
+        `/postgres/psicologia/mensajes/${conversacion.tipo}/${conversacion.participante_id}/responder`,
+        { contenido },
+      );
+      this.respuestaChat = '';
+      await this.abrirConversacion(conversacion);
+    });
+  }
+
+  nuevoSeguimiento(): void {
+    this.segVista.set('nuevo');
+    this.segSeccion.set(null);
+    this.segDetalle.set(null);
+  }
+
+  volverCasos(): void {
+    this.segVista.set('lista');
+    this.segSeccion.set(null);
+    this.segDetalle.set(null);
+    void this.cargarCasos();
+  }
+
+  seleccionarSeccionSeguimiento(seccion: Seccion): void {
+    this.segSeccion.set(seccion);
+  }
+
+  async abrirSeguimiento(estudiante: Estudiante): Promise<void> {
+    this.segVista.set('detalle');
+    this.segDetalle.set(null);
+    try {
+      this.cargando.set(true);
+      const data = await this.api.get<HistorialSeguimiento>(
+        `/estudiantes/${estudiante.id}/seguimiento`,
+      );
+      this.segDetalle.set(data);
+    } catch (error) {
+      this.error.set(this.mensajeError(error));
+    } finally {
+      this.cargando.set(false);
+    }
+  }
+
+  async verDetalleCaso(caso: CasoSeguimiento): Promise<void> {
+    const estudiante = this.estudiantes().find((item) => item.id === caso.estudiante_id) ?? {
+      id: caso.estudiante_id,
+      nombres: caso.nombres,
+      apellidos: caso.apellidos,
+      correo: caso.correo,
+      grado: caso.grado,
+      letra: caso.letra,
+      seccion: caso.seccion,
+    };
+    await this.abrirSeguimiento(estudiante);
+  }
+
+  async registrarSeguimiento(): Promise<void> {
+    const estudiante = this.segDetalle()?.estudiante;
+    const objetivo = this.segVista() === 'nuevo' ? null : estudiante;
+    const estudianteId = this.segVista() === 'nuevo'
+      ? this.segEstudianteSeleccionado()?.id
+      : objetivo?.id;
+    if (!estudianteId) {
+      this.error.set('Selecciona un estudiante.');
+      return;
+    }
+    if (!this.seguimiento.descripcion.trim()) {
+      this.error.set('Describe la intervención.');
+      return;
+    }
+    await this.ejecutar(async () => {
+      await this.api.post('/estudiantes/seguimiento', {
+        estudianteId,
+        estado: this.seguimiento.estado,
+        nivelPrioridad: this.seguimiento.prioridad,
+        tipoIntervencion: this.seguimiento.tipo,
+        descripcion: this.seguimiento.descripcion.trim(),
+        acuerdos: this.seguimiento.acuerdos.trim() || null,
+        proximaFecha: this.seguimiento.proximaFecha || null,
+      });
+      this.notice.set('Seguimiento registrado.');
+      this.seguimiento = {
+        estado: 'abierto',
+        prioridad: 'media',
+        tipo: 'Entrevista',
+        descripcion: '',
+        acuerdos: '',
+        proximaFecha: '',
+      };
+      const id = estudianteId;
+      const est = this.estudiantes().find((item) => item.id === id) ?? null;
+      if (est) {
+        await this.abrirSeguimiento(est);
+      } else {
+        await this.cargarCasos();
+        this.segVista.set('lista');
+      }
+    });
+  }
+
+  segEstudianteSeleccionado = signal<Estudiante | null>(null);
+
+  seleccionarEstudianteSeguimiento(estudiante: Estudiante): void {
+    this.segEstudianteSeleccionado.set(estudiante);
+  }
+
+  async cambiarEstadoCaso(estado: 'abierto' | 'en_seguimiento' | 'cerrado'): Promise<void> {
+    const detalle = this.segDetalle();
+    const estudianteId = detalle?.estudiante?.id;
+    if (!estudianteId) return;
+    const observacion = window.prompt('Observación del cambio de estado (mínimo 10 caracteres):');
+    if (!observacion) return;
+    await this.ejecutar(async () => {
+      await this.api.put(`/estudiantes/${estudianteId}/seguimiento/estado`, {
+        estado,
+        observacion,
+      });
+      this.notice.set('Estado del caso actualizado.');
+      await this.abrirSeguimiento({
+        id: estudianteId,
+        nombres: detalle?.estudiante?.nombres,
+        apellidos: detalle?.estudiante?.apellidos,
+      });
+    });
+  }
+
+  async cerrarCaso(): Promise<void> {
+    const detalle = this.segDetalle();
+    const estudianteId = detalle?.estudiante?.id;
+    if (!estudianteId) return;
+    if (!window.confirm('¿Cerrar este caso de seguimiento?')) return;
+    await this.ejecutar(async () => {
+      await this.api.post(`/estudiantes/${estudianteId}/seguimiento/cerrar`, {});
+      this.notice.set('Caso cerrado.');
+      await this.abrirSeguimiento({
+        id: estudianteId,
+        nombres: detalle?.estudiante?.nombres,
+        apellidos: detalle?.estudiante?.apellidos,
+      });
+    });
+  }
+
+  async atenderDerivacion(derivacion: Derivacion): Promise<void> {
+    await this.ejecutar(async () => {
+      await this.api.post(`/postgres/derivaciones/${derivacion.id}/atender`, {});
+      this.notice.set('Derivación atendida.');
+      await this.cargarDerivaciones();
+    });
+  }
+
+  async generarPrediccion(): Promise<void> {
+    const estudianteId = this.predEstudianteId();
+    if (!estudianteId) {
+      this.error.set('Selecciona un estudiante.');
+      return;
+    }
+    await this.ejecutar(async () => {
+      this.prediccion.set(null);
+      const rasgos = this.prediccionRasgos.trim();
+      const data = await this.api.post<PrediccionRespuesta>(
+        `/postgres/psicologia/predicciones/estudiantes/${estudianteId}`,
+        rasgos ? { rasgos } : {},
+      );
+      this.prediccion.set(data.prediccion ?? null);
+      this.prediccionRasgos = '';
+      await this.cargarHistorialPredicciones(estudianteId);
+    });
+  }
+
+  async cargarHistorialPredicciones(estudianteId = this.predEstudianteId()): Promise<void> {
+    if (!estudianteId) return;
+    try {
+      const data = await this.api.get<Prediccion[]>(
+        `/postgres/psicologia/predicciones/estudiantes/${estudianteId}?limite=10`,
+      );
+      this.prediccionHistorial.set(Array.isArray(data) ? data : []);
+    } catch {
+      this.prediccionHistorial.set([]);
+    }
+  }
+
+  onPredSeccionChange(): void {
+    this.predEstudianteId.set(null);
+    this.prediccion.set(null);
+    this.prediccionHistorial.set([]);
+  }
+
+  onPredEstudianteChange(): void {
+    this.prediccion.set(null);
+    if (this.predEstudianteId()) {
+      void this.cargarHistorialPredicciones(this.predEstudianteId() ?? undefined);
+    } else {
+      this.prediccionHistorial.set([]);
+    }
+  }
+
+  seleccionarExpediente(estudiante: Estudiante): void {
+    this.expEstudiante.set(estudiante);
+    this.expBusqueda.set(this.nombreEstudiante(estudiante));
+  }
+
+  async cargarExpediente(): Promise<void> {
+    const estudiante = this.expEstudiante();
+    if (!estudiante) {
+      this.error.set('Selecciona un estudiante.');
+      return;
+    }
+    await this.ejecutar(async () => {
+      this.expHistorial.set(null);
+      this.expFormatos.set([]);
+      const [historial, formatos] = await Promise.all([
+        this.api.get<HistorialExpediente>(`/postgres/estudiantes/${estudiante.id}/historial`),
+        this.api
+          .get<FormatoExpediente[]>(`/postgres/expediente/${estudiante.id}/formatos`)
+          .catch(() => []),
+      ]);
+      this.expHistorial.set(historial);
+      this.expFormatos.set(Array.isArray(formatos) ? formatos : []);
+    });
+  }
+
+  cerrarExpediente(): void {
+    this.expEstudiante.set(null);
+    this.expHistorial.set(null);
+    this.expFormatos.set([]);
+    this.expBusqueda.set('');
+  }
+
+  async cargarDocumentos(): Promise<void> {
+    try {
+      this.cargando.set(true);
+      const data = await this.api.get<Documento[]>(
+        `/postgres/psicologia/documentos?fecha=${encodeURIComponent(this.docFecha())}`,
+      );
+      this.documentos.set(Array.isArray(data) ? data : []);
+    } catch (error) {
+      this.documentos.set([]);
+      this.error.set(this.mensajeError(error));
+    } finally {
+      this.cargando.set(false);
+    }
+  }
+
+  onDocumentoFechaChange(): void {
+    void this.cargarDocumentos();
+  }
+
+  async cargarIncidentes(): Promise<void> {
+    try {
+      this.cargando.set(true);
+      const data = await this.api.get<IncidenteReporte[]>('/estudiantes/incidentes');
+      this.incidentes.set(Array.isArray(data) ? data : []);
+    } catch (error) {
+      this.incidentes.set([]);
+      this.error.set(this.mensajeError(error));
+    } finally {
+      this.cargando.set(false);
+    }
+  }
+
+  onIncBusqueda(valor: string): void {
+    this.incBusqueda.set(valor);
+    if (this.incEstudiante()) this.incEstudiante.set(null);
+  }
+
+  seleccionarEstudianteIncidencia(estudiante: Estudiante): void {
+    this.incEstudiante.set(estudiante);
+    this.incBusqueda.set(this.nombreEstudiante(estudiante));
+  }
+
+  async crearIncidencia(): Promise<void> {
+    const estudiante = this.incEstudiante();
+    if (!estudiante || !this.incidencia.tipo || !this.incidencia.descripcion.trim()) {
+      this.error.set('Selecciona el estudiante, el tipo y escribe la descripción.');
+      return;
+    }
+    await this.ejecutar(async () => {
+      await this.api.post('/postgres/incidencias', {
+        estudiante_id: estudiante.id,
+        tipo: this.incidencia.tipo,
+        descripcion: this.incidencia.descripcion.trim(),
+        observacion: this.incidencia.observacion.trim() || null,
+        derivar_a: this.incidencia.derivarA || null,
+        motivo_derivacion: this.incidencia.motivo.trim() || this.incidencia.descripcion.trim(),
+        informe: this.incidencia.observacion.trim() || null,
+      });
+      this.notice.set('Incidencia registrada.');
+      this.incEstudiante.set(null);
+      this.incBusqueda.set('');
+      this.incidencia = { tipo: '', descripcion: '', observacion: '', derivarA: '', motivo: '' };
+    });
+  }
+
+  private async cargarSeccion(section: string): Promise<void> {
+    this.loading.set(!this.dashboard() && section === 'ps-inicio');
+    try {
+      switch (section) {
+        case 'ps-inicio':
+          await Promise.all([
+            this.cargarDashboard(),
+            this.cargarSesionesHoy(),
+            this.cargarAlertas(),
+            this.cargarSecciones(),
+          ]);
+          break;
+        case 'ps-respuestas':
+          await Promise.all([
+            this.cargarFormularios(),
+            this.cargarRespuestas(),
+            this.cargarSecciones(),
+          ]);
+          break;
+        case 'ps-formularios':
+          await Promise.all([this.cargarFormularios(), this.cargarSecciones()]);
+          break;
+        case 'ps-tests-validados':
+          await Promise.all([this.cargarTests(), this.cargarSecciones()]);
+          break;
+        case 'ps-alertas':
+          await Promise.all([this.cargarAlertas(), this.cargarSecciones()]);
+          break;
+        case 'ps-chat':
+          await this.cargarConversaciones();
+          break;
+        case 'ps-seguimiento':
+          await Promise.all([this.cargarCasos(), this.cargarSecciones(), this.cargarEstudiantes()]);
+          break;
+        case 'ps-predicciones':
+          await Promise.all([this.cargarSecciones(), this.cargarEstudiantes()]);
+          break;
+        case 'ps-derivaciones':
+          await this.cargarDerivaciones();
+          break;
+        case 'ps-expediente':
+          await this.cargarEstudiantes();
+          break;
+        case 'ps-documentacion':
+          await this.cargarDocumentos();
+          break;
+        case 'ps-incidencias':
+          await this.cargarIncidentes();
+          break;
+        default:
+          await this.cargarDashboard();
+      }
+    } catch (error) {
+      this.error.set(this.mensajeError(error));
+    } finally {
+      this.loading.set(false);
+    }
+  }
+
+  private async cargarDashboard(): Promise<void> {
+    try {
+      const data = await this.api.get<Dashboard>('/postgres/psicologia/dashboard');
+      this.dashboard.set(data);
+      if (Array.isArray(data.secciones)) this.secciones.set(data.secciones);
+    } catch (error) {
+      this.dashboard.set(null);
+      this.error.set(this.mensajeError(error));
+    }
+  }
+
+  private async cargarSesionesHoy(): Promise<void> {
+    try {
+      this.sesionesHoy.set(
+        await this.api.get<SesionesHoy>('/postgres/psicologia/sesiones-hoy'),
+      );
+    } catch {
+      this.sesionesHoy.set({ sesiones: [] });
+    }
+  }
+
+  private async cargarAlertas(): Promise<void> {
+    try {
+      const data = await this.api.get<AlertasRespuesta>(
+        '/postgres/psicologia/alertas?estado=pendiente',
+      );
+      this.alertas.set(Array.isArray(data.alertas) ? data.alertas : []);
+    } catch (error) {
+      this.alertas.set([]);
+      this.error.set(this.mensajeError(error));
+    }
+  }
+
+  private async cargarSecciones(): Promise<void> {
+    try {
+      const data = await this.api.get<Seccion[]>('/postgres/psicologia/secciones-asignadas');
+      this.secciones.set(Array.isArray(data) ? data : []);
+    } catch {
+      const dashboard = this.dashboard();
+      this.secciones.set(dashboard?.secciones ?? []);
+    }
+  }
+
+  private async cargarFormularios(): Promise<void> {
+    try {
+      const data = await this.api.get<Formulario[]>('/postgres/formularios-psicologicos');
+      this.formularios.set(Array.isArray(data) ? data : []);
+    } catch (error) {
+      this.formularios.set([]);
+      this.error.set(this.mensajeError(error));
+    }
+  }
+
+  private async cargarRespuestas(): Promise<void> {
+    try {
+      const data = await this.api.get<RespuestaResumen[]>(
+        '/postgres/psicologia/formularios/respuestas',
+      );
+      this.respuestas.set(Array.isArray(data) ? data : []);
+    } catch {
+      this.respuestas.set([]);
+    }
+  }
+
+  private async cargarTests(): Promise<void> {
+    try {
+      const data = await this.api.get<TestValidado[]>('/postgres/psicologia/tests-validados');
+      this.tests.set(Array.isArray(data) ? data : []);
+    } catch (error) {
+      this.tests.set([]);
+      this.error.set(this.mensajeError(error));
+    }
+  }
+
+  private async cargarConversaciones(): Promise<void> {
+    try {
+      const data = await this.api.get<{ conversaciones?: ChatConversacion[] }>(
+        '/postgres/psicologia/mensajes',
+      );
+      this.conversaciones.set(Array.isArray(data.conversaciones) ? data.conversaciones : []);
+    } catch (error) {
+      this.conversaciones.set([]);
+      this.error.set(this.mensajeError(error));
+    }
+  }
+
+  private async cargarCasos(): Promise<void> {
+    try {
+      const data = await this.api.get<CasoSeguimiento[]>('/estudiantes/seguimiento/casos');
+      this.casos.set(Array.isArray(data) ? data : []);
+    } catch (error) {
+      this.casos.set([]);
+      this.error.set(this.mensajeError(error));
+    }
+  }
+
+  private async cargarEstudiantes(): Promise<void> {
+    try {
+      const data = await this.api.get<Estudiante[]>('/postgres/estudiantes');
+      this.estudiantes.set(Array.isArray(data) ? data : []);
+    } catch (error) {
+      this.estudiantes.set([]);
+      this.error.set(this.mensajeError(error));
+    }
+  }
+
+  private async cargarDerivaciones(): Promise<void> {
+    try {
+      const data = await this.api.get<Derivacion[]>('/postgres/derivaciones?estado=pendiente');
+      this.derivaciones.set(Array.isArray(data) ? data : []);
+    } catch (error) {
+      this.derivaciones.set([]);
+      this.error.set(this.mensajeError(error));
+    }
+  }
+
+  private hoy(): string {
+    const ahora = new Date();
+    const offset = ahora.getTimezoneOffset();
+    const local = new Date(ahora.getTime() - offset * 60 * 1000);
+    return local.toISOString().slice(0, 10);
+  }
+
+  private async ejecutar(accion: () => Promise<void>): Promise<void> {
+    if (this.saving()) return;
+    this.saving.set(true);
+    this.notice.set('');
+    this.error.set('');
+    try {
+      await accion();
+    } catch (error) {
+      this.error.set(this.mensajeError(error));
+    } finally {
+      this.saving.set(false);
+    }
+  }
+
+  private mensajeError(error: unknown): string {
+    return error instanceof Error ? error.message : 'No se pudo completar la solicitud.';
+  }
+}

@@ -1,0 +1,1345 @@
+<section class="sat-panel-page sat-ps-page">
+  <header class="sat-panel-head">
+    <div>
+      <p class="sat-panel-eyebrow">PANEL PSICOPEDAGÓGICO</p>
+      <h1>{{ tituloSeccion() }}</h1>
+      <p>{{ subtituloSeccion() }}</p>
+    </div>
+  </header>
+
+  @if (notice()) {
+    <div class="sat-panel-notice sat-panel-notice--ok">{{ notice() }}</div>
+  }
+  @if (error()) {
+    <div class="sat-panel-notice sat-panel-notice--error">{{ error() }}</div>
+  }
+
+  @if (loading()) {
+    <div class="sat-panel-loading">Cargando panel…</div>
+  } @else {
+    @switch (section()) {
+      @case ('ps-inicio') {
+        <div class="sat-panel-kpis">
+          <article class="sat-panel-kpi">
+            <span>Estudiantes</span>
+            <strong>{{ dashboard()?.totalEstudiantes ?? 0 }}</strong>
+            <small>En secciones asignadas</small>
+          </article>
+          <article class="sat-panel-kpi sat-panel-kpi--green">
+            <span>Formularios</span>
+            <strong>{{ dashboard()?.totalFormularios ?? 0 }}</strong>
+            <small>Activos para tus secciones</small>
+          </article>
+          <article class="sat-panel-kpi sat-panel-kpi--amber">
+            <span>Secciones</span>
+            <strong>{{ dashboard()?.totalSecciones ?? 0 }}</strong>
+            <small>Con tutor asignado</small>
+          </article>
+          <article class="sat-panel-kpi sat-panel-kpi--red">
+            <span>Alertas pendientes</span>
+            <strong>{{ dashboard()?.totalAlertas ?? alertas().length }}</strong>
+            <small>Requieren atención</small>
+          </article>
+        </div>
+
+        <div class="sat-panel-two-col">
+          <article class="sat-panel-card">
+            <div class="sat-panel-card-head">
+              <div>
+                <h2>Sesiones de hoy</h2>
+                <p>{{ sesionesHoy()?.dia || 'Sin día configurado' }} · {{ sesionesHoy()?.fecha || '' }}</p>
+              </div>
+              <span class="sat-panel-chip">{{ sesionesDeHoy().length }}</span>
+            </div>
+            @if (sesionesDeHoy().length) {
+              <div class="sat-ps-list">
+                @for (sesion of sesionesDeHoy(); track sesion.id) {
+                  <div class="sat-ps-list-item">
+                    <div>
+                      <strong>{{ nombreSeccion(sesion) }}</strong>
+                      <span>
+                        Tutor: {{ sesion.tutor_nombres }} {{ sesion.tutor_apellidos }}
+                        · {{ sesion.total_estudiantes ?? 0 }} estudiante(s)
+                      </span>
+                    </div>
+                    <span class="sat-panel-chip sat-panel-chip--amber">{{ sesion.nivel }}</span>
+                  </div>
+                }
+              </div>
+            } @else {
+              <p class="sat-panel-empty">Hoy no hay tutorías programadas.</p>
+            }
+          </article>
+
+          <article class="sat-panel-card">
+            <div class="sat-panel-card-head">
+              <div>
+                <h2>Alertas recientes</h2>
+                <p>Pendientes del motor de riesgo.</p>
+              </div>
+              <span class="sat-panel-chip sat-panel-chip--red">{{ alertas().length }}</span>
+            </div>
+            @if (alertas().length) {
+              <div class="sat-ps-list">
+                @for (alerta of alertas().slice(0, 6); track alerta.id) {
+                  <div class="sat-ps-list-item">
+                    <div>
+                      <strong>{{ alerta.nombres }} {{ alerta.apellidos }}</strong>
+                      <span>{{ motivoAlerta(alerta) }}</span>
+                    </div>
+                    <span [class]="'sat-ps-badge ' + nivelClase(alerta.nivel)">
+                      {{ alerta.nivel || 'Medio' }}
+                    </span>
+                  </div>
+                }
+              </div>
+            } @else {
+              <p class="sat-panel-empty">Sin alertas pendientes.</p>
+            }
+          </article>
+        </div>
+
+        <article class="sat-panel-card sat-ps-note">
+          <h2>Recordatorio</h2>
+          <p>
+            Las predicciones y alertas son señales de apoyo: requieren entrevista clínica antes de
+            cualquier decisión. Registra cada intervención en Seguimiento para mantener la
+            trazabilidad del caso.
+          </p>
+        </article>
+      }
+
+      @case ('ps-respuestas') {
+        @if (respuestaDetalle(); as detalle) {
+          <div class="sat-ps-toolbar">
+            <button type="button" class="sat-panel-btn sat-panel-btn--ghost" (click)="volverDetalleRespuesta()">
+              ← Volver a las respuestas
+            </button>
+          </div>
+          <article class="sat-panel-card">
+            <div class="sat-panel-card-head">
+              <div>
+                <h2>{{ detalle.formulario_titulo || 'Cuestionario' }}</h2>
+                <p>{{ detalle.nombres }} {{ detalle.apellidos }} · {{ detalle.correo }}</p>
+                <p>{{ fecha(detalle.fecha_respuesta, true) }}</p>
+              </div>
+              @if (detalle.evaluacion?.nivel) {
+                <span [class]="'sat-ps-badge ' + nivelClase(detalle.evaluacion?.nivel)">
+                  {{ detalle.evaluacion?.nivel }}
+                </span>
+              }
+            </div>
+            <div class="sat-ps-answers">
+              @for (item of detalle.respuestas ?? []; track $index) {
+                <div class="sat-ps-answer">
+                  <div class="sat-ps-answer-head">
+                    <span>{{ $index + 1 }}. {{ item.pregunta }}</span>
+                    @if (item.puntaje_riesgo != null) {
+                      <span class="sat-ps-score">{{ item.puntaje_riesgo }}</span>
+                    } @else {
+                      <span class="sat-panel-chip">Abierta</span>
+                    }
+                  </div>
+                  <p>{{ item.respuesta || 'Sin respuesta' }}</p>
+                </div>
+              }
+            </div>
+            @if (detalle.evaluacion?.recomendacion) {
+              <div class="sat-ps-note-inline">
+                <strong>Recomendación:</strong> {{ detalle.evaluacion?.recomendacion }}
+              </div>
+            }
+          </article>
+        } @else if (formularioSeleccionado(); as formulario) {
+          <div class="sat-ps-toolbar">
+            <button type="button" class="sat-panel-btn sat-panel-btn--ghost" (click)="volverRespuestas()">
+              ← Volver a formularios
+            </button>
+          </div>
+          <article class="sat-panel-card">
+            <div class="sat-panel-card-head">
+              <div>
+                <h2>{{ formulario.titulo }}</h2>
+                <p>{{ formulario.descripcion || 'Sin descripción' }}</p>
+                <p>
+                  {{ formulario.grado || 'General' }} {{ formulario.seccion || '' }}
+                  · {{ formulario.preguntas?.length || 0 }} preguntas
+                </p>
+              </div>
+              <span class="sat-panel-chip">{{ respuestasFormulario().length }} respuestas</span>
+            </div>
+            @if (respuestasFormulario().length) {
+              <div class="sat-panel-table-wrap">
+                <table class="sat-panel-table">
+                  <thead>
+                    <tr>
+                      <th>Estudiante</th>
+                      <th>Fecha</th>
+                      <th>Puntaje</th>
+                      <th></th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    @for (respuesta of respuestasFormulario(); track respuesta.estudiante_id) {
+                      <tr>
+                        <td>
+                          <b>{{ respuesta.nombres }} {{ respuesta.apellidos }}</b>
+                          <small class="sat-ps-muted">{{ respuesta.correo }}</small>
+                        </td>
+                        <td>{{ fecha(respuesta.fecha_respuesta || respuesta.created_at) }}</td>
+                        <td>
+                          <span [class]="'sat-ps-badge ' + nivelClase(respuestaNivel(respuesta))">
+                            {{ respuestaPuntaje(respuesta) }} · {{ respuestaNivel(respuesta) }}
+                          </span>
+                        </td>
+                        <td>
+                          <button
+                            type="button"
+                            class="sat-panel-btn sat-panel-btn--small sat-panel-btn--ghost"
+                            (click)="verRespuesta(respuesta)"
+                          >
+                            Ver
+                          </button>
+                        </td>
+                      </tr>
+                    }
+                  </tbody>
+                </table>
+              </div>
+            } @else {
+              <p class="sat-panel-empty">Aún no hay respuestas para este formulario.</p>
+            }
+          </article>
+        } @else {
+          @if (formularios().length) {
+            <div class="sat-ps-grid">
+              @for (formulario of formularios(); track formulario.id) {
+                <button type="button" class="sat-ps-card" (click)="abrirRespuestas(formulario)">
+                  <div class="sat-ps-card-top">
+                    <span class="sat-ps-card-icon">{{ formulario.grado || 'G' }}</span>
+                    <span [class]="'sat-panel-chip' + (formulario.activo === false ? ' sat-panel-chip--red' : ' sat-panel-chip--green')">
+                      {{ formulario.activo === false ? 'Inactivo' : 'Activo' }}
+                    </span>
+                  </div>
+                  <strong>{{ formulario.titulo }}</strong>
+                  <span>{{ formulario.grado || 'General' }} {{ formulario.seccion || '' }}</span>
+                  <small>
+                    {{ formulario.preguntas?.length || 0 }} preguntas ·
+                    {{ respuestas().filter(r => r.formulario_id === formulario.id).length }} respuestas
+                  </small>
+                </button>
+              }
+            </div>
+          } @else {
+            <p class="sat-panel-empty">No hay formularios creados.</p>
+          }
+        }
+      }
+
+      @case ('ps-formularios') {
+        <div class="sat-panel-two-col">
+          <article class="sat-panel-card">
+            <div class="sat-panel-card-head">
+              <div>
+                <h2>Crear formulario</h2>
+                <p>Define el alcance y las preguntas.</p>
+              </div>
+            </div>
+            <form class="sat-panel-form" (ngSubmit)="guardarFormulario()">
+              <label>
+                <span>Título</span>
+                <input type="text" [(ngModel)]="formulario.titulo" name="formTitulo" placeholder="Ej: Bienestar semanal" />
+              </label>
+              <div class="sat-panel-form-row">
+                <label>
+                  <span>Grado</span>
+                  <select [(ngModel)]="formulario.grado" name="formGrado">
+                    <option value="">Todos</option>
+                    @for (grado of grados(); track grado) {
+                      <option [value]="grado">{{ grado }}</option>
+                    }
+                  </select>
+                </label>
+                <label>
+                  <span>Sección</span>
+                  <select [(ngModel)]="formulario.seccion" name="formSeccion">
+                    <option value="">Todas</option>
+                    @for (seccion of seccionesDelGrado(formulario.grado); track seccion.id) {
+                      <option [value]="seccion.letra">{{ seccion.letra }}</option>
+                    }
+                  </select>
+                </label>
+              </div>
+              <label>
+                <span>Descripción</span>
+                <textarea rows="2" [(ngModel)]="formulario.descripcion" name="formDescripcion" placeholder="Objetivo del formulario..."></textarea>
+              </label>
+
+              <div class="sat-ps-question-list">
+                @for (pregunta of preguntas; track $index) {
+                  <div class="sat-ps-question">
+                    <div>
+                      <strong>{{ $index + 1 }}. {{ pregunta.pregunta }}</strong>
+                      <span>{{ pregunta.tipo }}{{ pregunta.opciones ? ' · ' + pregunta.opciones : '' }}</span>
+                    </div>
+                    <button type="button" class="sat-panel-btn sat-panel-btn--small sat-panel-btn--danger" (click)="quitarPregunta($index)">
+                      Quitar
+                    </button>
+                  </div>
+                } @empty {
+                  <p class="sat-panel-empty">Aún no hay preguntas.</p>
+                }
+              </div>
+
+              <div class="sat-ps-question-form">
+                <div class="sat-panel-form-row">
+                  <label>
+                    <span>Pregunta</span>
+                    <input type="text" [(ngModel)]="nuevaPregunta.pregunta" name="preguntaTexto" placeholder="¿Cómo te sientes esta semana?" />
+                  </label>
+                  <label>
+                    <span>Tipo</span>
+                    <select [(ngModel)]="nuevaPregunta.tipo" name="preguntaTipo">
+                      <option value="cerrada">Cerrada</option>
+                      <option value="likert">Likert (1-5)</option>
+                      <option value="abierta">Abierta</option>
+                    </select>
+                  </label>
+                </div>
+                @if (nuevaPregunta.tipo === 'cerrada') {
+                  <label>
+                    <span>Opciones (separadas por |)</span>
+                    <input type="text" [(ngModel)]="nuevaPregunta.opciones" name="preguntaOpciones" placeholder="Sí|No|A veces" />
+                  </label>
+                }
+                <button type="button" class="sat-panel-btn sat-panel-btn--ghost" (click)="agregarPregunta()">
+                  + Agregar pregunta
+                </button>
+              </div>
+
+              <button type="submit" class="sat-panel-btn" [disabled]="saving()">
+                Guardar formulario
+              </button>
+            </form>
+          </article>
+
+          <article class="sat-panel-card">
+            <div class="sat-panel-card-head">
+              <div>
+                <h2>Formularios creados</h2>
+                <p>{{ formularios().length }} formulario(s).</p>
+              </div>
+            </div>
+            @if (formularios().length) {
+              <div class="sat-ps-list">
+                @for (formulario of formularios(); track formulario.id) {
+                  <div class="sat-ps-list-item">
+                    <div>
+                      <strong>{{ formulario.titulo }}</strong>
+                      <span>
+                        {{ formulario.grado || 'General' }} {{ formulario.seccion || '' }}
+                        · {{ formulario.preguntas?.length || 0 }} preguntas
+                      </span>
+                    </div>
+                    <div class="sat-panel-inline-actions">
+                      <span [class]="'sat-panel-chip' + (formulario.activo === false ? ' sat-panel-chip--red' : ' sat-panel-chip--green')">
+                        {{ formulario.activo === false ? 'Inactivo' : 'Activo' }}
+                      </span>
+                      <button
+                        type="button"
+                        class="sat-panel-btn sat-panel-btn--small sat-panel-btn--danger"
+                        (click)="eliminarFormulario(formulario)"
+                      >
+                        Eliminar
+                      </button>
+                    </div>
+                  </div>
+                }
+              </div>
+            } @else {
+              <p class="sat-panel-empty">No hay formularios creados.</p>
+            }
+          </article>
+        </div>
+      }
+
+      @case ('ps-tests-validados') {
+        @if (testSeleccionado(); as test) {
+          <div class="sat-ps-toolbar">
+            <button type="button" class="sat-panel-btn sat-panel-btn--ghost" (click)="cerrarTest()">
+              ← Volver al catálogo
+            </button>
+          </div>
+          <article class="sat-panel-card">
+            <div class="sat-panel-card-head">
+              <div>
+                <h2>{{ test.codigo }} — {{ test.nombre }}</h2>
+                <p>{{ test.descripcion }}</p>
+                <p>{{ test.num_preguntas }} preguntas · {{ test.tiempo }} · {{ test.validacion }}</p>
+              </div>
+              <span class="sat-panel-chip">{{ test.tipo || 'validado' }}</span>
+            </div>
+            <div class="sat-panel-form-row">
+              <label>
+                <span>Grado</span>
+                <select [(ngModel)]="testGrado" name="testGrado">
+                  <option value="">Seleccionar</option>
+                  @for (grado of grados(); track grado) {
+                    <option [value]="grado">{{ grado }}</option>
+                  }
+                </select>
+              </label>
+              <label>
+                <span>Sección</span>
+                <select [(ngModel)]="testSeccion" name="testSeccion">
+                  <option value="">Seleccionar</option>
+                  @for (seccion of seccionesDelGrado(testGrado); track seccion.id) {
+                    <option [value]="seccion.letra">{{ seccion.letra }}</option>
+                  }
+                </select>
+              </label>
+            </div>
+            <button type="button" class="sat-panel-btn" [disabled]="saving()" (click)="habilitarTest()">
+              Habilitar para la sección
+            </button>
+          </article>
+        } @else {
+          <div class="sat-ps-grid">
+            @for (test of tests(); track test.codigo) {
+              <button type="button" class="sat-ps-card" (click)="seleccionarTest(test)">
+                <div class="sat-ps-card-top">
+                  <span class="sat-ps-card-icon">{{ test.codigo }}</span>
+                  <span class="sat-panel-chip">{{ test.tipo || 'validado' }}</span>
+                </div>
+                <strong>{{ test.nombre }}</strong>
+                <span>{{ test.descripcion }}</span>
+                <small>{{ test.num_preguntas || 0 }} preguntas · {{ test.tiempo || '—' }}</small>
+              </button>
+            } @empty {
+              <p class="sat-panel-empty">No hay tests disponibles.</p>
+            }
+          </div>
+        }
+      }
+
+      @case ('ps-alertas') {
+        <article class="sat-panel-card">
+          <div class="sat-panel-card-head">
+            <div>
+              <h2>Alertas de riesgo</h2>
+              <p>Al atenderlas se mueven al historial.</p>
+            </div>
+            <button type="button" class="sat-panel-btn sat-panel-btn--ghost" (click)="toggleHistorial()">
+              {{ mostrarHistorial() ? 'Ocultar historial' : 'Ver historial' }}
+            </button>
+          </div>
+          @if (alertas().length) {
+            <div class="sat-ps-list">
+              @for (alerta of alertas(); track alerta.id) {
+                <div class="sat-ps-list-item">
+                  <div>
+                    <strong>{{ alerta.nombres }} {{ alerta.apellidos }}</strong>
+                    <span>{{ motivoAlerta(alerta) }} · {{ fecha(alerta.creada_en, true) }}</span>
+                    <span>{{ alerta.grado }} {{ alerta.letra }} · {{ alerta.seccion }}</span>
+                  </div>
+                  <div class="sat-panel-inline-actions">
+                    <span [class]="'sat-ps-badge ' + nivelClase(alerta.nivel)">
+                      {{ alerta.nivel || 'Medio' }}
+                    </span>
+                    <button
+                      type="button"
+                      class="sat-panel-btn sat-panel-btn--small"
+                      [disabled]="saving()"
+                      (click)="atenderAlerta(alerta)"
+                    >
+                      Atender
+                    </button>
+                  </div>
+                </div>
+              }
+            </div>
+          } @else {
+            <p class="sat-panel-empty">Sin alertas pendientes.</p>
+          }
+
+          @if (mostrarHistorial()) {
+            <div class="sat-ps-history">
+              <h3>Historial de alertas atendidas</h3>
+              @for (alerta of alertasHistorial(); track alerta.id) {
+                <div class="sat-ps-list-item">
+                  <div>
+                    <strong>{{ alerta.nombres }} {{ alerta.apellidos }}</strong>
+                    <span>{{ motivoAlerta(alerta) }}</span>
+                    <span>Atendida: {{ fecha(alerta.atendida_en, true) }}</span>
+                  </div>
+                  <span [class]="'sat-ps-badge ' + nivelClase(alerta.nivel)">
+                    {{ alerta.nivel || 'Medio' }}
+                  </span>
+                </div>
+              } @empty {
+                <p class="sat-panel-empty">Sin alertas atendidas.</p>
+              }
+            </div>
+          }
+        </article>
+      }
+
+      @case ('ps-chat') {
+        @if (conversacion(); as actual) {
+          <div class="sat-ps-toolbar">
+            <button type="button" class="sat-panel-btn sat-panel-btn--ghost" (click)="cerrarConversacion()">
+              ← Volver al chat
+            </button>
+            <span class="sat-panel-chip">
+              {{ actual.tipo === 'docente' ? 'Docente anónimo' : 'Estudiante anónimo' }} ·
+              {{ actual.grado }} {{ actual.letra }}
+            </span>
+          </div>
+          <article class="sat-panel-card">
+            <div class="sat-ps-chat">
+              @for (mensaje of mensajes(); track mensaje.id) {
+                <div [class]="'sat-ps-chat-bubble' + (mensaje.remitente === 'psicólogo' ? ' mine' : '')">
+                  <span>{{ mensaje.contenido }}</span>
+                  <small>{{ fecha(mensaje.creado_en, true) }}</small>
+                </div>
+              } @empty {
+                <p class="sat-panel-empty">Sin mensajes en esta conversación.</p>
+              }
+            </div>
+            <div class="sat-ps-chat-form">
+              <input
+                type="text"
+                [(ngModel)]="respuestaChat"
+                name="respuestaChat"
+                placeholder="Escribe tu respuesta..."
+                (keydown.enter)="responderChat()"
+              />
+              <button type="button" class="sat-panel-btn" [disabled]="saving()" (click)="responderChat()">
+                Enviar
+              </button>
+            </div>
+          </article>
+        } @else {
+          <article class="sat-panel-card">
+            <div class="sat-panel-card-head">
+              <div>
+                <h2>Conversaciones anónimas</h2>
+                <p>Estudiantes y docentes escriben sin identificarse.</p>
+              </div>
+              <span class="sat-panel-chip">{{ conversaciones().length }}</span>
+            </div>
+            @if (conversaciones().length) {
+              <div class="sat-ps-list">
+                @for (item of conversaciones(); track item.tipo + '-' + item.participante_id) {
+                  <button type="button" class="sat-ps-list-item sat-ps-list-button" (click)="abrirConversacion(item)">
+                    <div>
+                      <strong>
+                        {{ item.tipo === 'docente' ? 'Docente anónimo' : 'Estudiante anónimo' }}
+                        <span class="sat-ps-muted"> · {{ item.grado }} {{ item.letra }} {{ item.seccion }}</span>
+                      </strong>
+                      <span>{{ item.ultimo_contenido || 'Sin mensajes' }}</span>
+                    </div>
+                    <div class="sat-panel-inline-actions">
+                      @if (item.no_leidos) {
+                        <span class="sat-ps-badge alto">{{ item.no_leidos }} nuevo(s)</span>
+                      }
+                      <span class="sat-ps-muted">{{ fecha(item.ultimo_mensaje, true) }}</span>
+                    </div>
+                  </button>
+                }
+              </div>
+            } @else {
+              <p class="sat-panel-empty">No hay conversaciones.</p>
+            }
+          </article>
+        }
+      }
+
+      @case ('ps-seguimiento') {
+        @if (segVista() === 'detalle') {
+          <div class="sat-ps-toolbar">
+            <button type="button" class="sat-panel-btn sat-panel-btn--ghost" (click)="volverCasos()">
+              ← Volver a casos
+            </button>
+          </div>
+          @if (segDetalle(); as detalle) {
+            <article class="sat-panel-card">
+              <div class="sat-panel-card-head">
+                <div>
+                  <h2>{{ detalle.estudiante?.nombres }} {{ detalle.estudiante?.apellidos }}</h2>
+                  <p>
+                    {{ detalle.estudiante?.grado }} {{ detalle.estudiante?.letra }} ·
+                    {{ detalle.estudiante?.correo }}
+                  </p>
+                </div>
+                <div class="sat-panel-inline-actions">
+                  @if (detalle.caso?.estado_etiqueta) {
+                    <span class="sat-panel-chip">{{ detalle.caso?.estado_etiqueta }}</span>
+                  }
+                  @if (detalle.caso?.nivel_prioridad) {
+                    <span class="sat-panel-chip sat-panel-chip--amber">
+                      Prioridad {{ detalle.caso?.nivel_prioridad }}
+                    </span>
+                  }
+                </div>
+              </div>
+
+              @if (detalle.seguimiento_activo) {
+                <div class="sat-panel-inline-actions">
+                  <button type="button" class="sat-panel-btn sat-panel-btn--small sat-panel-btn--ghost" [disabled]="saving()" (click)="cambiarEstadoCaso('en_seguimiento')">
+                    Marcar en seguimiento
+                  </button>
+                  <button type="button" class="sat-panel-btn sat-panel-btn--small sat-panel-btn--ghost" [disabled]="saving()" (click)="cambiarEstadoCaso('abierto')">
+                    Reabrir
+                  </button>
+                  <button type="button" class="sat-panel-btn sat-panel-btn--small sat-panel-btn--danger" [disabled]="saving()" (click)="cerrarCaso()">
+                    Cerrar caso
+                  </button>
+                </div>
+              } @else {
+                <p class="sat-panel-empty">Este estudiante no tiene un caso activo.</p>
+              }
+
+              <div class="sat-ps-history">
+                <h3>Historial de intervenciones</h3>
+                @for (intervencion of detalle.historial ?? []; track intervencion.id) {
+                  <div class="sat-ps-timeline-item">
+                    <span class="sat-ps-timeline-dot"></span>
+                    <div>
+                      <strong>{{ intervencion.tipo_intervencion || 'Intervención' }}</strong>
+                      <p>{{ intervencion.descripcion }}</p>
+                      @if (intervencion.acuerdos) {
+                        <p><b>Acuerdos:</b> {{ intervencion.acuerdos }}</p>
+                      }
+                      <small>
+                        {{ fecha(intervencion.fecha_intervencion, true) }} ·
+                        {{ intervencion.psicologo_nombres }} {{ intervencion.psicologo_apellidos }}
+                      </small>
+                    </div>
+                  </div>
+                } @empty {
+                  <p class="sat-panel-empty">Sin intervenciones registradas.</p>
+                }
+              </div>
+            </article>
+
+            <article class="sat-panel-card">
+              <div class="sat-panel-card-head">
+                <div>
+                  <h2>Registrar intervención</h2>
+                  <p>Agrega una acción al caso seleccionado.</p>
+                </div>
+              </div>
+              <form class="sat-panel-form" (ngSubmit)="registrarSeguimiento()">
+                <div class="sat-panel-form-row">
+                  <label>
+                    <span>Estado</span>
+                    <select [(ngModel)]="seguimiento.estado" name="segEstado">
+                      <option value="abierto">Abierto</option>
+                      <option value="en_seguimiento">En seguimiento</option>
+                      <option value="cerrado">Cerrado</option>
+                    </select>
+                  </label>
+                  <label>
+                    <span>Prioridad</span>
+                    <select [(ngModel)]="seguimiento.prioridad" name="segPrioridad">
+                      <option value="baja">Baja</option>
+                      <option value="media">Media</option>
+                      <option value="alta">Alta</option>
+                      <option value="critica">Crítica</option>
+                    </select>
+                  </label>
+                </div>
+                <div class="sat-panel-form-row">
+                  <label>
+                    <span>Tipo de intervención</span>
+                    <input type="text" [(ngModel)]="seguimiento.tipo" name="segTipo" placeholder="Entrevista, llamada, reunión..." />
+                  </label>
+                  <label>
+                    <span>Próxima fecha</span>
+                    <input type="date" [(ngModel)]="seguimiento.proximaFecha" name="segFecha" />
+                  </label>
+                </div>
+                <label>
+                  <span>Descripción</span>
+                  <textarea rows="3" [(ngModel)]="seguimiento.descripcion" name="segDescripcion" placeholder="Detalle de la intervención..."></textarea>
+                </label>
+                <label>
+                  <span>Acuerdos</span>
+                  <textarea rows="2" [(ngModel)]="seguimiento.acuerdos" name="segAcuerdos" placeholder="Compromisos..."></textarea>
+                </label>
+                <button type="submit" class="sat-panel-btn" [disabled]="saving()">
+                  Guardar intervención
+                </button>
+              </form>
+            </article>
+          } @else if (cargando()) {
+            <div class="sat-panel-loading">Cargando caso…</div>
+          }
+        } @else if (segVista() === 'nuevo') {
+          <div class="sat-ps-toolbar">
+            <button type="button" class="sat-panel-btn sat-panel-btn--ghost" (click)="volverCasos()">
+              ← Volver a casos
+            </button>
+          </div>
+          <article class="sat-panel-card">
+            <div class="sat-panel-card-head">
+              <div>
+                <h2>Nuevo seguimiento</h2>
+                <p>Selecciona el salón y luego al estudiante.</p>
+              </div>
+            </div>
+            <div class="sat-ps-grid sat-ps-grid--compact">
+              @for (seccion of secciones(); track seccion.id) {
+                <button
+                  type="button"
+                  [class]="'sat-ps-card' + (segSeccion()?.id === seccion.id ? ' sat-ps-card--active' : '')"
+                  (click)="seleccionarSeccionSeguimiento(seccion)"
+                >
+                  <strong>{{ nombreSeccion(seccion) }}</strong>
+                  <span>{{ seccion.tutor_nombres }} {{ seccion.tutor_apellidos }}</span>
+                  <small>{{ seccion.nivel }}</small>
+                </button>
+              } @empty {
+                <p class="sat-panel-empty">No hay secciones asignadas.</p>
+              }
+            </div>
+          </article>
+
+          @if (segSeccion(); as seccion) {
+            <article class="sat-panel-card">
+              <div class="sat-panel-card-head">
+                <div>
+                  <h2>Estudiantes de {{ nombreSeccion(seccion) }}</h2>
+                  <p>{{ estudiantesDeSeccion().length }} estudiantes.</p>
+                </div>
+              </div>
+              @if (estudiantesDeSeccion().length) {
+                <div class="sat-panel-table-wrap">
+                  <table class="sat-panel-table">
+                    <thead>
+                      <tr>
+                        <th>Estudiante</th>
+                        <th>Correo</th>
+                        <th>Riesgo</th>
+                        <th>Estado caso</th>
+                        <th></th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      @for (estudiante of estudiantesDeSeccion(); track estudiante.id) {
+                        <tr>
+                          <td><b>{{ nombreEstudiante(estudiante) }}</b></td>
+                          <td>{{ estudiante.correo || '—' }}</td>
+                          <td>
+                            <span [class]="'sat-ps-badge ' + nivelClase(estudiante.nivel_riesgo)">
+                              {{ estudiante.nivel_riesgo || 'Sin datos' }}
+                            </span>
+                          </td>
+                          <td>{{ estudiante.estado_caso || '—' }}</td>
+                          <td>
+                            <button
+                              type="button"
+                              class="sat-panel-btn sat-panel-btn--small sat-panel-btn--ghost"
+                              (click)="seleccionarEstudianteSeguimiento(estudiante)"
+                            >
+                              Seleccionar
+                            </button>
+                          </td>
+                        </tr>
+                      }
+                    </tbody>
+                  </table>
+                </div>
+              } @else {
+                <p class="sat-panel-empty">Sin estudiantes en esta sección.</p>
+              }
+            </article>
+          }
+
+          @if (segEstudianteSeleccionado(); as estudiante) {
+            <article class="sat-panel-card">
+              <div class="sat-panel-card-head">
+                <div>
+                  <h2>Intervención para {{ nombreEstudiante(estudiante) }}</h2>
+                  <p>{{ seccionEstudiante(estudiante) }}</p>
+                </div>
+              </div>
+              <form class="sat-panel-form" (ngSubmit)="registrarSeguimiento()">
+                <div class="sat-panel-form-row">
+                  <label>
+                    <span>Estado</span>
+                    <select [(ngModel)]="seguimiento.estado" name="nuevoEstado">
+                      <option value="abierto">Abierto</option>
+                      <option value="en_seguimiento">En seguimiento</option>
+                    </select>
+                  </label>
+                  <label>
+                    <span>Prioridad</span>
+                    <select [(ngModel)]="seguimiento.prioridad" name="nuevoPrioridad">
+                      <option value="baja">Baja</option>
+                      <option value="media">Media</option>
+                      <option value="alta">Alta</option>
+                      <option value="critica">Crítica</option>
+                    </select>
+                  </label>
+                </div>
+                <div class="sat-panel-form-row">
+                  <label>
+                    <span>Tipo de intervención</span>
+                    <input type="text" [(ngModel)]="seguimiento.tipo" name="nuevoTipo" />
+                  </label>
+                  <label>
+                    <span>Próxima fecha</span>
+                    <input type="date" [(ngModel)]="seguimiento.proximaFecha" name="nuevoFecha" />
+                  </label>
+                </div>
+                <label>
+                  <span>Descripción</span>
+                  <textarea rows="3" [(ngModel)]="seguimiento.descripcion" name="nuevoDescripcion" placeholder="Motivo y acción realizada..."></textarea>
+                </label>
+                <label>
+                  <span>Acuerdos</span>
+                  <textarea rows="2" [(ngModel)]="seguimiento.acuerdos" name="nuevoAcuerdos"></textarea>
+                </label>
+                <button type="submit" class="sat-panel-btn" [disabled]="saving()">
+                  Crear seguimiento
+                </button>
+              </form>
+            </article>
+          }
+        } @else {
+          <article class="sat-panel-card">
+            <div class="sat-panel-card-head">
+              <div>
+                <h2>Casos de seguimiento</h2>
+                <p>{{ casos().length }} caso(s) activo(s).</p>
+              </div>
+              <button type="button" class="sat-panel-btn" (click)="nuevoSeguimiento()">
+                + Nuevo seguimiento
+              </button>
+            </div>
+            @if (casos().length) {
+              <div class="sat-ps-list">
+                @for (caso of casos(); track caso.estudiante_id) {
+                  <button type="button" class="sat-ps-list-item sat-ps-list-button" (click)="verDetalleCaso(caso)">
+                    <div>
+                      <strong>{{ caso.nombres }} {{ caso.apellidos }}</strong>
+                      <span>
+                        {{ caso.grado }} {{ caso.letra }} · Psicólogo:
+                        {{ caso.psicologo_nombres }} {{ caso.psicologo_apellidos }}
+                      </span>
+                      <span>Actualizado: {{ fecha(caso.fecha_actualizacion) }}</span>
+                    </div>
+                    <div class="sat-panel-inline-actions">
+                      <span class="sat-panel-chip">{{ caso.estado_etiqueta }}</span>
+                      <span class="sat-ps-badge medio">Prioridad {{ caso.nivel_prioridad }}</span>
+                    </div>
+                  </button>
+                }
+              </div>
+            } @else {
+              <p class="sat-panel-empty">No hay casos de seguimiento activos.</p>
+            }
+          </article>
+        }
+      }
+
+      @case ('ps-predicciones') {
+        <article class="sat-panel-card">
+          <div class="sat-panel-card-head">
+            <div>
+              <h2>Predicción de comportamientos con IA</h2>
+              <p>Anticipación de apoyo, no diagnóstico clínico.</p>
+            </div>
+          </div>
+          <div class="sat-panel-form">
+            <div class="sat-panel-form-row">
+              <label>
+                <span>Sección</span>
+                <select [ngModel]="predSeccionId()" (ngModelChange)="predSeccionId.set($event); onPredSeccionChange()" name="predSeccion">
+                  <option [ngValue]="null">Seleccionar</option>
+                  @for (seccion of secciones(); track seccion.id) {
+                    <option [ngValue]="seccion.id">{{ nombreSeccion(seccion) }}</option>
+                  }
+                </select>
+              </label>
+              <label>
+                <span>Estudiante</span>
+                <select [ngModel]="predEstudianteId()" (ngModelChange)="predEstudianteId.set($event); onPredEstudianteChange()" name="predEstudiante">
+                  <option [ngValue]="null">Seleccionar</option>
+                  @for (estudiante of estudiantesPrediccion(); track estudiante.id) {
+                    <option [ngValue]="estudiante.id">{{ nombreEstudiante(estudiante) }}</option>
+                  }
+                </select>
+              </label>
+            </div>
+            <label>
+              <span>Rasgos observados (opcional)</span>
+              <textarea
+                rows="3"
+                [(ngModel)]="prediccionRasgos"
+                name="predRasgos"
+                placeholder="Describe lo observado: se aísla, irritable, llega tarde los lunes..."
+              ></textarea>
+            </label>
+            <button type="button" class="sat-panel-btn" [disabled]="saving()" (click)="generarPrediccion()">
+              {{ saving() ? 'Analizando…' : 'Generar predicción' }}
+            </button>
+          </div>
+        </article>
+
+        @if (prediccion(); as pred) {
+          <article [class]="'sat-panel-card sat-ps-pred sat-ps-pred--' + nivelClase(pred.nivel_riesgo_predicho)">
+            <div class="sat-panel-card-head">
+              <div>
+                <h2>Resultado del análisis</h2>
+                <p>{{ fecha(pred.created_at, true) }} · {{ pred.modelo || 'Gemini' }}</p>
+              </div>
+              <span [class]="'sat-ps-badge ' + nivelClase(pred.nivel_riesgo_predicho)">
+                {{ pred.nivel_riesgo_predicho || 'Medio' }} · {{ pred.confianza ?? 0 }}%
+              </span>
+            </div>
+            @if (pred.resumen) {
+              <p class="sat-ps-pred-summary">{{ pred.resumen }}</p>
+            }
+            @if (pred.tendencia_principal; as tendencia) {
+              <div class="sat-ps-note-inline">
+                <strong>Tendencia principal:</strong> {{ ramaPrediccion(pred) }}
+                ({{ tendencia.confianza ?? 0 }}%). {{ tendencia.justificacion }}
+              </div>
+            }
+            @if (tendencias(pred).length) {
+              <div class="sat-ps-bars">
+                @for (item of tendencias(pred); track item.label) {
+                  <div class="sat-ps-bar">
+                    <span>{{ item.label }}</span>
+                    <div><i [style.width.%]="item.value"></i></div>
+                    <b>{{ item.value }}%</b>
+                  </div>
+                }
+              </div>
+            }
+            @if (pred.comportamientos_predichos?.length) {
+              <h3>Comportamientos predichos</h3>
+              <div class="sat-ps-list">
+                @for (item of pred.comportamientos_predichos; track $index) {
+                  <div class="sat-ps-list-item">
+                    <div>
+                      <strong>{{ item.comportamiento }}</strong>
+                      <span>{{ item.justificacion }}</span>
+                      <span>Horizonte: {{ item.horizonte }}</span>
+                    </div>
+                    <span class="sat-ps-badge medio">{{ item.probabilidad }}</span>
+                  </div>
+                }
+              </div>
+            }
+            @if (pred.recomendaciones?.length) {
+              <h3>Recomendaciones</h3>
+              <div class="sat-ps-list">
+                @for (item of pred.recomendaciones; track $index) {
+                  <div class="sat-ps-list-item">
+                    <div>
+                      <strong>{{ item.accion }}</strong>
+                      <span>Responsable: {{ item.responsable }} · Plazo: {{ item.plazo }}</span>
+                    </div>
+                    <span class="sat-ps-badge medio">{{ item.prioridad }}</span>
+                  </div>
+                }
+              </div>
+            }
+            <p class="sat-ps-muted">
+              Esta predicción alimenta la alerta temprana; requiere entrevista clínica para confirmar.
+            </p>
+          </article>
+        }
+
+        @if (prediccionHistorial().length) {
+          <article class="sat-panel-card">
+            <div class="sat-panel-card-head">
+              <div>
+                <h2>Historial de predicciones</h2>
+                <p>Últimos análisis del estudiante seleccionado.</p>
+              </div>
+            </div>
+            <div class="sat-ps-list">
+              @for (item of prediccionHistorial(); track item.id ?? $index) {
+                <div class="sat-ps-list-item">
+                  <div>
+                    <strong>{{ item.nivel_riesgo_predicho || 'Medio' }} · {{ item.confianza ?? 0 }}%</strong>
+                    <span>{{ item.resumen || 'Sin resumen' }}</span>
+                    <span>{{ fecha(item.created_at, true) }}</span>
+                  </div>
+                  <span [class]="'sat-ps-badge ' + nivelClase(item.nivel_riesgo_predicho)">
+                    {{ ramaPrediccion(item) || '—' }}
+                  </span>
+                </div>
+              }
+            </div>
+          </article>
+        }
+      }
+
+      @case ('ps-derivaciones') {
+        <article class="sat-panel-card">
+          <div class="sat-panel-card-head">
+            <div>
+              <h2>Derivaciones pendientes</h2>
+              <p>Estudiantes derivados por incidencia o por dirección.</p>
+            </div>
+            <span class="sat-panel-chip">{{ derivaciones().length }}</span>
+          </div>
+          @if (derivaciones().length) {
+            <div class="sat-ps-list">
+              @for (derivacion of derivaciones(); track derivacion.id) {
+                <div class="sat-ps-list-item">
+                  <div>
+                    <strong>{{ derivacion.nombres }} {{ derivacion.apellidos }}</strong>
+                    <span>{{ derivacion.grado }} {{ derivacion.letra }} · {{ derivacion.motivo }}</span>
+                    <span>
+                      Destino: {{ derivacion.destino }} · Origen: {{ derivacion.origen_correo || derivacion.origen_rol }}
+                      · {{ fecha(derivacion.fecha_derivacion, true) }}
+                    </span>
+                  </div>
+                  <div class="sat-panel-inline-actions">
+                    <span class="sat-ps-badge medio">{{ derivacion.estado }}</span>
+                    <button
+                      type="button"
+                      class="sat-panel-btn sat-panel-btn--small"
+                      [disabled]="saving()"
+                      (click)="atenderDerivacion(derivacion)"
+                    >
+                      Atender
+                    </button>
+                  </div>
+                </div>
+              }
+            </div>
+          } @else {
+            <p class="sat-panel-empty">Sin derivaciones pendientes.</p>
+          }
+        </article>
+      }
+
+      @case ('ps-expediente') {
+        @if (expHistorial(); as historial) {
+          <div class="sat-ps-toolbar">
+            <button type="button" class="sat-panel-btn sat-panel-btn--ghost" (click)="cerrarExpediente()">
+              ← Cambiar estudiante
+            </button>
+          </div>
+          <article class="sat-panel-card">
+            <div class="sat-panel-card-head">
+              <div>
+                <h2>{{ expEstudiante()?.nombres }} {{ expEstudiante()?.apellidos }}</h2>
+                <p>{{ seccionEstudiante(expEstudiante()) }} · {{ expEstudiante()?.correo }}</p>
+              </div>
+              @if (historial.perfil_completado) {
+                <span class="sat-panel-chip sat-panel-chip--green">Perfil completo</span>
+              } @else {
+                <span class="sat-panel-chip sat-panel-chip--amber">Perfil incompleto</span>
+              }
+            </div>
+            @if (historial.perfil; as perfil) {
+              <div class="sat-ps-info-grid">
+                <div><span>DNI</span><b>{{ perfil.dni || '—' }}</b></div>
+                <div><span>Nacimiento</span><b>{{ perfil.fecha_nacimiento || '—' }}</b></div>
+                <div><span>Teléfono</span><b>{{ perfil.telefono || '—' }}</b></div>
+                <div><span>Vive con</span><b>{{ perfil.con_quien_vive || '—' }}</b></div>
+                <div><span>Apoderado</span><b>{{ perfil.apoderado_nombre || '—' }}</b></div>
+                <div><span>NEE</span><b>{{ perfil.nee || '—' }}</b></div>
+              </div>
+            } @else {
+              <p class="sat-panel-empty">El estudiante aún no completó su ficha.</p>
+            }
+          </article>
+
+          <div class="sat-panel-two-col">
+            <article class="sat-panel-card">
+              <div class="sat-panel-card-head">
+                <div>
+                  <h2>Incidencias</h2>
+                  <p>{{ historial.incidencias?.length || 0 }} registros.</p>
+                </div>
+              </div>
+              @for (incidencia of historial.incidencias ?? []; track incidencia.id) {
+                <div class="sat-ps-list-item">
+                  <div>
+                    <strong>{{ incidencia.tipo }}</strong>
+                    <span>{{ incidencia.descripcion }}</span>
+                    <span>{{ fecha(incidencia.fecha_incidencia) }} · {{ incidencia.observacion }}</span>
+                  </div>
+                </div>
+              } @empty {
+                <p class="sat-panel-empty">Sin incidencias.</p>
+              }
+            </article>
+
+            <article class="sat-panel-card">
+              <div class="sat-panel-card-head">
+                <div>
+                  <h2>Derivaciones</h2>
+                  <p>{{ historial.derivaciones?.length || 0 }} registros.</p>
+                </div>
+              </div>
+              @for (derivacion of historial.derivaciones ?? []; track derivacion.id) {
+                <div class="sat-ps-list-item">
+                  <div>
+                    <strong>{{ derivacion.destino }} · {{ derivacion.estado }}</strong>
+                    <span>{{ derivacion.motivo }}</span>
+                    <span>{{ fecha(derivacion.fecha_derivacion) }}</span>
+                  </div>
+                </div>
+              } @empty {
+                <p class="sat-panel-empty">Sin derivaciones.</p>
+              }
+            </article>
+          </div>
+
+          <article class="sat-panel-card">
+            <div class="sat-panel-card-head">
+              <div>
+                <h2>Documentos del expediente</h2>
+                <p>{{ expFormatos().length }} documento(s).</p>
+              </div>
+            </div>
+            @if (expFormatos().length) {
+              <div class="sat-panel-table-wrap">
+                <table class="sat-panel-table">
+                  <thead>
+                    <tr>
+                      <th>Tipo</th>
+                      <th>Correlativo</th>
+                      <th>Fecha</th>
+                      <th>Archivo</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    @for (formato of expFormatos(); track formato.id) {
+                      <tr>
+                        <td>{{ formato.tipo }}</td>
+                        <td>#{{ formato.correlativo }}</td>
+                        <td>{{ fecha(formato.fecha_registro) }}</td>
+                        <td>{{ formato.archivo_nombre || '—' }}</td>
+                      </tr>
+                    }
+                  </tbody>
+                </table>
+              </div>
+            } @else {
+              <p class="sat-panel-empty">Sin documentos registrados.</p>
+            }
+          </article>
+        } @else {
+          <article class="sat-panel-card">
+            <div class="sat-panel-card-head">
+              <div>
+                <h2>Buscar estudiante</h2>
+                <p>Escribe el nombre o selecciona de la lista.</p>
+              </div>
+            </div>
+            <div class="sat-panel-form">
+              <label>
+                <span>Nombre</span>
+                <input
+                  type="text"
+                  [ngModel]="expBusqueda()"
+                  (ngModelChange)="expBusqueda.set($event); expEstudiante.set(null)"
+                  name="expBusqueda"
+                  placeholder="Escribe nombre o apellidos..."
+                />
+              </label>
+              @if (expEstudiante(); as estudiante) {
+                <div class="sat-ps-selected">
+                  Seleccionado: <b>{{ nombreEstudiante(estudiante) }}</b> · {{ seccionEstudiante(estudiante) }}
+                </div>
+              }
+              <button type="button" class="sat-panel-btn" [disabled]="saving()" (click)="cargarExpediente()">
+                Abrir expediente
+              </button>
+            </div>
+            <div class="sat-ps-list">
+              @for (estudiante of estudiantesExpediente(); track estudiante.id) {
+                <button
+                  type="button"
+                  [class]="'sat-ps-list-item sat-ps-list-button' + (expEstudiante()?.id === estudiante.id ? ' sat-ps-list-item--active' : '')"
+                  (click)="seleccionarExpediente(estudiante); cargarExpediente()"
+                >
+                  <div>
+                    <strong>{{ nombreEstudiante(estudiante) }}</strong>
+                    <span>{{ seccionEstudiante(estudiante) }} · {{ estudiante.correo }}</span>
+                  </div>
+                  <span [class]="'sat-ps-badge ' + nivelClase(estudiante.nivel_riesgo)">
+                    {{ estudiante.nivel_riesgo || 'Sin datos' }}
+                  </span>
+                </button>
+              } @empty {
+                <p class="sat-panel-empty">Sin resultados.</p>
+              }
+            </div>
+          </article>
+        }
+      }
+
+      @case ('ps-documentacion') {
+        <article class="sat-panel-card">
+          <div class="sat-panel-card-head">
+            <div>
+              <h2>Documentos por fecha</h2>
+              <p>Selecciona un día para revisar lo generado.</p>
+            </div>
+            <div class="sat-panel-inline-actions">
+              <input
+                type="date"
+                [ngModel]="docFecha()"
+                (ngModelChange)="docFecha.set($event); onDocumentoFechaChange()"
+                name="docFecha"
+              />
+            </div>
+          </div>
+          @if (documentos().length) {
+            <div class="sat-ps-list">
+              @for (documento of documentos(); track documento.id) {
+                <div class="sat-ps-list-item">
+                  <div>
+                    <strong>{{ documento.tipo_label || documento.tipo }} — {{ documento.nombres }} {{ documento.apellidos }}</strong>
+                    <span>
+                      {{ documento.grado }} {{ documento.letra }} · Correlativo #{{ documento.correlativo }}
+                      · {{ fecha(documento.fecha_registro, true) }}
+                    </span>
+                  </div>
+                  <span class="sat-panel-chip">{{ documento.origen || documento.nivel }}</span>
+                </div>
+              }
+            </div>
+          } @else {
+            <p class="sat-panel-empty">Sin documentos para esta fecha.</p>
+          }
+        </article>
+      }
+
+      @case ('ps-incidencias') {
+        <article class="sat-panel-card">
+          <div class="sat-panel-card-head">
+            <div>
+              <h2>Registrar incidencia</h2>
+              <p>Reportes anónimos y alertas del personal.</p>
+            </div>
+            <button type="button" class="sat-panel-btn sat-panel-btn--ghost" (click)="cargarIncidentes()">
+              Actualizar
+            </button>
+          </div>
+          <form class="sat-panel-form" (ngSubmit)="crearIncidencia()">
+            <label class="sat-ps-search">
+              <span>Estudiante</span>
+              <input
+                type="text"
+                [ngModel]="incBusqueda()"
+                (ngModelChange)="onIncBusqueda($event)"
+                name="incBusqueda"
+                autocomplete="off"
+                placeholder="Escribe nombre o apellido..."
+              />
+              @if (incEstudiante(); as estudiante) {
+                <small class="sat-ps-selected">
+                  Seleccionado: {{ nombreEstudiante(estudiante) }} · {{ seccionEstudiante(estudiante) }}
+                </small>
+              } @else if (sugerenciasIncidencia().length) {
+                <div class="sat-ps-suggestions">
+                  @for (estudiante of sugerenciasIncidencia(); track estudiante.id) {
+                    <button type="button" (click)="seleccionarEstudianteIncidencia(estudiante)">
+                      <b>{{ nombreEstudiante(estudiante) }}</b>
+                      <span>{{ seccionEstudiante(estudiante) }}</span>
+                    </button>
+                  }
+                </div>
+              }
+            </label>
+            <div class="sat-panel-form-row">
+              <label>
+                <span>Tipo</span>
+                <select [(ngModel)]="incidencia.tipo" name="incTipo">
+                  <option value="">Seleccionar</option>
+                  @for (tipo of tiposIncidencia; track tipo.value) {
+                    <option [value]="tipo.value">{{ tipo.label }}</option>
+                  }
+                </select>
+              </label>
+              <label>
+                <span>Derivar a</span>
+                <select [(ngModel)]="incidencia.derivarA" name="incDerivar">
+                  <option value="">Sin derivación</option>
+                  <option value="psicologo">Psicólogo</option>
+                  <option value="tutor">Tutor</option>
+                  <option value="direccion">Dirección</option>
+                </select>
+              </label>
+            </div>
+            <label>
+              <span>Descripción</span>
+              <input type="text" [(ngModel)]="incidencia.descripcion" name="incDescripcion" placeholder="Ej: Pelea en el recreo" />
+            </label>
+            <label>
+              <span>Observación</span>
+              <textarea rows="2" [(ngModel)]="incidencia.observacion" name="incObservacion" placeholder="Detalle, contexto, testigos..."></textarea>
+            </label>
+            <label>
+              <span>Informe de derivación</span>
+              <input type="text" [(ngModel)]="incidencia.motivo" name="incMotivo" placeholder="Motivo breve" />
+            </label>
+            <button type="submit" class="sat-panel-btn" [disabled]="saving()">
+              Guardar incidencia
+            </button>
+          </form>
+        </article>
+
+        <article class="sat-panel-card">
+          <div class="sat-panel-card-head">
+            <div>
+              <h2>Reportes anónimos</h2>
+              <p>Reportes recibidos de estudiantes y docentes.</p>
+            </div>
+            <span class="sat-panel-chip">{{ incidentes().length }}</span>
+          </div>
+          @if (incidentes().length) {
+            <div class="sat-ps-list">
+              @for (incidente of incidentes(); track incidente.id) {
+                <button type="button" class="sat-ps-list-item sat-ps-list-button" (click)="incidenteDetalle.set(incidente)">
+                  <div>
+                    <strong>{{ incidente.seccion || 'Anónimo' }}</strong>
+                    <span>{{ incidente.descripcion }}</span>
+                    <span>{{ fecha(incidente.fecha, true) }}</span>
+                  </div>
+                  <span [class]="'sat-ps-badge ' + (incidente.leido ? 'bajo' : 'alto')">
+                    {{ incidente.leido ? 'Revisado' : 'Nuevo' }}
+                  </span>
+                </button>
+              }
+            </div>
+          } @else {
+            <p class="sat-panel-empty">Sin reportes anónimos.</p>
+          }
+        </article>
+
+        @if (incidenteDetalle(); as incidente) {
+          <article class="sat-panel-card sat-ps-detail">
+            <div class="sat-panel-card-head">
+              <div>
+                <h2>Detalle del reporte</h2>
+                <p>{{ fecha(incidente.fecha, true) }} · {{ incidente.seccion || 'Anónimo' }}</p>
+              </div>
+              <button type="button" class="sat-panel-btn sat-panel-btn--ghost" (click)="incidenteDetalle.set(null)">
+                Cerrar
+              </button>
+            </div>
+            <p>{{ incidente.descripcion }}</p>
+            @if (incidente.foto_base64) {
+              <img [src]="incidente.foto_base64" alt="Evidencia del reporte" class="sat-ps-evidence" />
+            }
+          </article>
+        }
+      }
+    }
+  }
+</section>

@@ -1,12 +1,20 @@
 import { Routes } from '@angular/router';
 import { authGuard, roleGuard } from './core/auth.guard';
 import { ShellComponent } from './layout/shell/shell.component';
-import { LegacyFrameComponent } from './pages/legacy-frame/legacy-frame.component';
+import { AlertaDocenteComponent } from './pages/alerta-docente/alerta-docente.component';
+import { CasosComponent } from './pages/casos/casos.component';
+import { DirectorComponent } from './pages/director/director.component';
+import { DocenteComponent } from './pages/docente/docente.component';
+import { EstudianteComponent } from './pages/estudiante/estudiante.component';
 import { LoginComponent } from './pages/login/login.component';
+import { NotificacionesComponent } from './pages/notificaciones/notificaciones.component';
+import { PanelInstitucionalComponent } from './pages/panel-institucional/panel-institucional.component';
+import { PsicologoComponent } from './pages/psicologo/psicologo.component';
 import { RedirectHomeComponent } from './pages/redirect-home/redirect-home.component';
 
 export const routes: Routes = [
   { path: 'login', component: LoginComponent },
+  { path: 'alerta-docente/:slug', component: AlertaDocenteComponent },
   {
     path: 'app',
     component: ShellComponent,
@@ -14,49 +22,43 @@ export const routes: Routes = [
     children: [
       {
         path: 'director/:section',
-        component: LegacyFrameComponent,
+        component: DirectorComponent,
         canActivate: [roleGuard],
-        data: { role: 'director', page: 'director' },
+        data: { role: 'director' },
       },
       {
         path: 'psicologo/:section',
-        component: LegacyFrameComponent,
+        component: PsicologoComponent,
         canActivate: [roleGuard],
-        data: { role: 'psicologo', page: 'psicologa' },
+        data: { role: 'psicologo' },
       },
       {
         path: 'docente/:section',
-        component: LegacyFrameComponent,
+        component: DocenteComponent,
         canActivate: [roleGuard],
-        data: { role: 'docente', page: 'docente' },
+        data: { role: 'docente' },
       },
       {
         path: 'estudiante/:section',
-        component: LegacyFrameComponent,
+        component: EstudianteComponent,
         canActivate: [roleGuard],
-        data: { role: 'estudiante', page: 'estudiante' },
+        data: { role: 'estudiante' },
       },
       {
         path: 'casos',
-        component: LegacyFrameComponent,
+        component: CasosComponent,
         canActivate: [roleGuard],
-        data: { roles: ['director', 'psicologo'], page: 'casos' },
+        data: { roles: ['director', 'psicologo'] },
       },
       {
         path: 'panel',
-        component: LegacyFrameComponent,
+        component: PanelInstitucionalComponent,
         canActivate: [roleGuard],
-        data: { roles: ['director', 'psicologo'], page: 'panel-institucional' },
+        data: { roles: ['director', 'psicologo'] },
       },
       {
         path: 'notificaciones',
-        component: LegacyFrameComponent,
-        canActivate: [roleGuard],
-        data: { page: 'notificaciones' },
-      },
-      {
-        path: 'legacy/:page',
-        component: LegacyFrameComponent,
+        component: NotificacionesComponent,
         canActivate: [roleGuard],
       },
       { path: '', component: RedirectHomeComponent },

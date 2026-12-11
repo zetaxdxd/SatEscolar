@@ -1,0 +1,330 @@
+<div
+  class="sat-alerta-page"
+  [style.--azul]="colorPrimario()"
+  [style.--azul-2]="colorPrimario()"
+  [style.--dorado]="colorSecundario()"
+>
+  <header class="sat-alerta-top">
+    <div class="sat-alerta-top-inner">
+      <div class="sat-alerta-brand">
+        <div class="sat-alerta-brand-mark">SAT</div>
+        <div>
+          <h1>SAT Escolar</h1>
+          <p>ALERTA TEMPRANA · PROTOCOLO RM 383-2025-MINEDU</p>
+        </div>
+      </div>
+      <div class="sat-alerta-school">
+        <h2>
+          {{
+            colegio()?.nombre ||
+              (errorCarga() ? 'Colegio no disponible' : 'Cargando colegio...')
+          }}
+        </h2>
+        <p>Canal confidencial para docentes y personal del colegio.</p>
+      </div>
+    </div>
+  </header>
+
+  <main class="sat-alerta-wrap">
+    @if (cargando()) {
+      <div class="sat-alerta-card">
+        <p class="sat-alerta-loading">Cargando formulario...</p>
+      </div>
+    } @else if (errorCarga()) {
+      <div class="sat-alerta-card">
+        <div class="sat-alerta-msg sat-alerta-msg--err">{{ errorCarga() }}</div>
+      </div>
+    } @else if (!habilitado()) {
+      <div class="sat-alerta-card">
+        <div class="sat-alerta-msg sat-alerta-msg--err">
+          El formulario de alertas no está habilitado en este momento. Comunícate directamente
+          con Psicología o Dirección.
+        </div>
+      </div>
+    } @else if (exito()) {
+      <div class="sat-alerta-card">
+        <div class="sat-alerta-success">
+          <div class="sat-alerta-big">✅</div>
+          <h3>Alerta registrada</h3>
+          <p>{{ exitoMensaje() }}</p>
+          @if (exitoCodigo()) {
+            <div class="sat-alerta-code">{{ exitoCodigo() }}</div>
+          }
+          <p>
+            Psicología o Dirección revisará el reporte según los plazos del protocolo. Conserva
+            este código para seguimiento.
+          </p>
+          <div class="sat-alerta-actions sat-alerta-actions--center">
+            <button
+              type="button"
+              class="sat-alerta-btn sat-alerta-btn--primary"
+              (click)="reiniciar()"
+            >
+              Registrar otra alerta
+            </button>
+          </div>
+        </div>
+      </div>
+    } @else {
+      <div class="sat-alerta-card">
+        <div class="sat-alerta-intro">
+          <div class="sat-alerta-intro-icon">🛡️</div>
+          <div>
+            <h3>Reportar una situación</h3>
+            <p>
+              Registra lo ocurrido de forma clara y objetiva. Psicología o Dirección recibirá la
+              alerta según el protocolo del colegio. No uses este canal para emergencias médicas:
+              llama al número de emergencia.
+            </p>
+          </div>
+        </div>
+
+        <form autocomplete="off" (submit)="enviar($event)">
+          <div class="sat-alerta-grid">
+            <div class="sat-alerta-full">
+              <label>Estudiante <span class="sat-alerta-req">*</span></label>
+              <div class="sat-alerta-search">
+                <input
+                  type="search"
+                  placeholder="Escribe al menos 3 letras del nombre o apellido..."
+                  [value]="busqueda()"
+                  (input)="onBusqueda($event)"
+                />
+                @if (mostrarResultados()) {
+                  <div class="sat-alerta-results">
+                    @if (buscando()) {
+                      <div class="sat-alerta-search-item"><span>Buscando...</span></div>
+                    } @else if (resultadosError()) {
+                      <div class="sat-alerta-search-item">
+                        <span>{{ resultadosError() }}</span>
+                      </div>
+                    } @else if (resultados().length === 0) {
+                      <div class="sat-alerta-search-item">
+                        <span>Sin coincidencias. Revisa la escritura.</span>
+                      </div>
+                    } @else {
+                      @for (item of resultados(); track item.id) {
+                        <button
+                          type="button"
+                          class="sat-alerta-search-item"
+                          (click)="elegirEstudiante(item)"
+                        >
+                          <strong>{{ item.apellidos }}, {{ item.nombres }}</strong>
+                          <span>{{ item.nivel }} · {{ item.seccion }}</span>
+                        </button>
+                      }
+                    }
+                  </div>
+                }
+              </div>
+              @if (estudiante(); as alumno) {
+                <div class="sat-alerta-selected">
+                  <span>{{ alumno.apellidos }}, {{ alumno.nombres }} · {{ alumno.seccion }}</span>
+                  <button type="button" (click)="quitarEstudiante()">Quitar</button>
+                </div>
+              }
+              <div class="sat-alerta-hint">
+                Si no encuentras al estudiante, comunícate con Secretaría o Psicología.
+              </div>
+            </div>
+
+            <div>
+              <label>Tu nombre y apellido <span class="sat-alerta-req">*</span></label>
+              <input
+                type="text"
+                placeholder="Ej. Gilma Torres"
+                maxlength="160"
+                [value]="docenteNombre()"
+                (input)="docenteNombre.set($any($event.target).value)"
+              />
+            </div>
+            <div>
+              <label>Tu correo (opcional)</label>
+              <input
+                type="email"
+                placeholder="nombre@colegio.edu.pe"
+                maxlength="180"
+                [value]="docenteCorreo()"
+                (input)="docenteCorreo.set($any($event.target).value)"
+              />
+            </div>
+
+            <div class="sat-alerta-full">
+              <label>Categoría del protocolo <span class="sat-alerta-req">*</span></label>
+              <div class="sat-alerta-cats">
+                @for (item of categorias(); track item.codigo) {
+                  <label class="sat-alerta-cat">
+                    <input
+                      type="radio"
+                      name="categoria"
+                      [value]="item.codigo"
+                      [checked]="categoria() === item.codigo"
+                      (change)="seleccionarCategoria(item.codigo)"
+                    />
+                    <div>
+                      <div class="sat-alerta-cat-title">{{ item.nombre }}</div>
+                      <div class="sat-alerta-cat-desc">{{ item.descripcion || '' }}</div>
+                    </div>
+                  </label>
+                }
+              </div>
+              @if (avisoCategoria()) {
+                <div class="sat-alerta-notice">{{ avisoCategoria() }}</div>
+              }
+            </div>
+
+            <div>
+              <label>Fecha de lo ocurrido</label>
+              <input
+                type="date"
+                [value]="fechaIncidencia()"
+                (input)="fechaIncidencia.set($any($event.target).value)"
+              />
+            </div>
+            <div>
+              <label>Gravedad</label>
+              <select
+                [value]="gravedad()"
+                (change)="gravedad.set($any($event.target).value)"
+              >
+                <option value="media">Media</option>
+                <option value="alta">Alta</option>
+                <option value="critica">Crítica</option>
+              </select>
+            </div>
+
+            <div class="sat-alerta-full">
+              <label>¿Qué ocurrió? <span class="sat-alerta-req">*</span></label>
+              <textarea
+                rows="5"
+                placeholder="Describe los hechos: qué pasó, cuándo, dónde y quiénes participaron. Evita opiniones o diagnósticos."
+                maxlength="3000"
+                [value]="descripcion()"
+                (input)="descripcion.set($any($event.target).value)"
+              ></textarea>
+              <div class="sat-alerta-hint">
+                Mínimo 10 caracteres. La información será tratada de forma reservada.
+              </div>
+            </div>
+
+            <div>
+              <label>Lugar</label>
+              <input
+                type="text"
+                placeholder="Aula, patio, baño..."
+                maxlength="180"
+                [value]="lugar()"
+                (input)="lugar.set($any($event.target).value)"
+              />
+            </div>
+            <div>
+              <label>Testigos (opcional)</label>
+              <input
+                type="text"
+                placeholder="Nombres o referencia"
+                maxlength="500"
+                [value]="testigos()"
+                (input)="testigos.set($any($event.target).value)"
+              />
+            </div>
+
+            <div class="sat-alerta-full">
+              <label>Acciones inmediatas adoptadas</label>
+              <textarea
+                rows="3"
+                placeholder="Ej. Se separó a los estudiantes y se avisó a tutoría."
+                maxlength="2000"
+                [value]="acciones()"
+                (input)="acciones.set($any($event.target).value)"
+              ></textarea>
+            </div>
+
+            <div class="sat-alerta-full">
+              <label>¿Consideras que requiere denuncia?</label>
+              <select
+                [value]="requiereDenuncia()"
+                (change)="requiereDenuncia.set($any($event.target).value)"
+              >
+                <option value="false">No / por evaluar</option>
+                <option value="true">Sí, podría requerir denuncia</option>
+              </select>
+            </div>
+
+            <div class="sat-alerta-full">
+              <label>Evidencias (opcional, máximo 3 archivos)</label>
+              <input
+                #archivoInput
+                type="file"
+                multiple
+                accept="image/*,.pdf,.doc,.docx"
+                class="sat-alerta-file-input"
+                (change)="onArchivos($event)"
+              />
+              <button
+                type="button"
+                class="sat-alerta-files"
+                (click)="archivoInput.click()"
+              >
+                Haz clic para adjuntar imágenes o PDF
+              </button>
+              @if (archivos().length) {
+                <div class="sat-alerta-file-list">
+                  @for (archivo of archivos(); track $index) {
+                    <span class="sat-alerta-file-chip">
+                      {{ archivo.nombre }}
+                      <button type="button" (click)="quitarArchivo($index)">×</button>
+                    </span>
+                  }
+                </div>
+              }
+              <div class="sat-alerta-hint">
+                No adjuntes datos sensibles innecesarios. Tamaño total recomendado: menos de 8 MB.
+              </div>
+            </div>
+          </div>
+
+          @if (mensaje()) {
+            <div
+              class="sat-alerta-msg"
+              [class.sat-alerta-msg--ok]="mensajeTipo() === 'ok'"
+              [class.sat-alerta-msg--err]="mensajeTipo() === 'err'"
+            >
+              {{ mensaje() }}
+            </div>
+          }
+
+          <div class="sat-alerta-actions">
+            <button
+              type="submit"
+              class="sat-alerta-btn sat-alerta-btn--primary"
+              [disabled]="enviando()"
+            >
+              {{ enviando() ? 'Enviando...' : 'Enviar alerta' }}
+            </button>
+            <span class="sat-alerta-hint">La alerta queda registrada con fecha y hora.</span>
+          </div>
+        </form>
+
+        @if (pasos().length) {
+          <div class="sat-alerta-steps">
+            <h4>Pasos generales del protocolo</h4>
+            <ol>
+              @for (paso of pasos(); track $index) {
+                <li>
+                  <strong>{{ paso.accion }}</strong>
+                  @if (paso.responsable) {
+                    · {{ paso.responsable }}
+                  }
+                </li>
+              }
+            </ol>
+          </div>
+        }
+      </div>
+    }
+  </main>
+
+  <div class="sat-alerta-foot">
+    SAT Escolar · Canal de alerta docente · La información es confidencial
+  </div>
+</div>
