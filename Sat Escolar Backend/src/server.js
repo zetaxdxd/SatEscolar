@@ -1,6 +1,7 @@
 const app  = require("./app");
 const fs   = require("fs");
 const path = require("path");
+const { execFileSync } = require("child_process");
 const { query, closePool } = require("./config/postgres");
 const { run: runDelta2026 } = require("./db/migrateDelta2026");
 
@@ -260,9 +261,30 @@ async function initDatabase() {
   } catch (_) {}
 }
 
-initDatabase().then(() => {
-  app.listen(PORT, () => {
-    console.log(`\n🚀 SAT Escolar Backend corriendo en http://localhost:${PORT}`);
-    console.log(`📡 API disponible en http://localhost:${PORT}/api`);
+// Carga los datos de demostración solo si la base está vacía (sin colegios).
+// Se puede desactivar con SEED_DEMO=false. No borra datos existentes.
+async function seedDemoIfEmpty() {
+  if (process.env.SEED_DEMO === "false") return;
+  try {
+    const res = await query("SELECT COUNT(*)::int AS total FROM colegios");
+    if ((res.rows[0]?.total ?? 0) > 0) return;
+
+    console.log("🌱 Base vacía: cargando datos de prueba (seedDemo)...");
+    execFileSync(process.execPath, [path.join(__dirname, "db", "seedDemo.js")], {
+      stdio: "inherit",
+      env: { ...process.env, ALLOW_REMOTE_SEED: "true" },
+    });
+    console.log("✅ Datos de prueba cargados.");
+  } catch (error) {
+    console.error("⚠️ No se pudieron cargar los datos de prueba:", error.message);
+  }
+}
+
+initDatabase()
+  .then(seedDemoIfEmpty)
+  .then(() => {
+    app.listen(PORT, () => {
+      console.log(`\n🚀 SAT Escolar Backend corriendo en http://localhost:${PORT}`);
+      console.log(`📡 API disponible en http://localhost:${PORT}/api`);
+    });
   });
-});

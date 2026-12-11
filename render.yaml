@@ -13,14 +13,17 @@ services:
       - key: PORT
         value: 10000
       # La base de datos de Render está SUSPENDIDA por ahora.
-      # Reactivala en el panel de Render y pega aquí su DATABASE_URL interna:
-      # postgresql://sat_escolar_user:...@dpg-...render.com/sat_escolar_9in0
+      # Reactivala en el panel de Render y configura DATABASE_URL con su
+      # conexión interna (Render > PostgreSQL > Connect > Internal).
       - key: DATABASE_URL
-        value: ""
+        sync: false
       - key: PGSSL
         value: "true"
       - key: JWT_SECRET
-        value: sat_escolar_secret_2025
+        generateValue: true
+      # Carga datos demo si la base está vacía (no sobrescribe datos existentes).
+      - key: SEED_DEMO
+        value: "true"
       # Si usas correo, agrega también: SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASS
 
 # Notas:
