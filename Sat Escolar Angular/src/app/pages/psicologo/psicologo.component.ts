@@ -1079,6 +1079,10 @@ export class PsicologoComponent implements OnInit {
   }
 
   seleccionarGradoExpediente(grado: string): void {
+    if (this.expGrado() === grado) {
+      this.limpiarFiltroExpediente();
+      return;
+    }
     this.expGrado.set(grado);
     this.expSeccionId.set(null);
     this.expEstudiante.set(null);
@@ -1086,6 +1090,12 @@ export class PsicologoComponent implements OnInit {
   }
 
   seleccionarSeccionExpediente(seccion: Seccion): void {
+    if (this.expSeccionId() === seccion.id) {
+      this.expSeccionId.set(null);
+      this.expEstudiante.set(null);
+      this.expBusqueda.set('');
+      return;
+    }
     this.expSeccionId.set(seccion.id);
     this.expEstudiante.set(null);
     this.expBusqueda.set('');
