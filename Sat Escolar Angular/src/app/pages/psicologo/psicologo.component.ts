@@ -1247,7 +1247,7 @@ export class PsicologoComponent implements OnInit {
           await this.cargarDerivaciones();
           break;
         case 'ps-expediente':
-          await this.cargarEstudiantes();
+          await Promise.all([this.cargarSecciones(), this.cargarEstudiantes()]);
           break;
         case 'ps-documentacion':
           await this.cargarDocumentos();
