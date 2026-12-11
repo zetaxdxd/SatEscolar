@@ -165,6 +165,7 @@ async function listarPsicologos() {
         p.apellidos,
         p.codigo,
         p.activo,
+        p.tipo,
         u.id AS usuario_id,
         u.username,
         u.correo

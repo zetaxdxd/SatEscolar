@@ -27,6 +27,7 @@ async function login(req, res) {
         username: usuarioSistema.username,
         psychologistId: usuarioSistema.psicologo_id || null,
         psychologistCode: usuarioSistema.psicologo_codigo || null,
+        psicologoTipo: usuarioSistema.psicologo_tipo || null,
         colegioId: usuarioSistema.colegio_id || 1,
         colegioSlug: usuarioSistema.colegio_slug || null,
         colegioNombre: usuarioSistema.colegio_nombre || null,

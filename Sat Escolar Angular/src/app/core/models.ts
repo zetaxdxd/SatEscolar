@@ -20,6 +20,7 @@ export interface SatUser {
   puedeVerReportes?: boolean;
   esResponsableToe?: boolean;
   psychologistId?: number | null;
+  psicologoTipo?: string | null;
 }
 
 export interface LoginResponse {
@@ -43,5 +44,6 @@ export interface LoginResponse {
   puedeVerReportes?: boolean;
   esResponsableToe?: boolean;
   psychologistId?: number | null;
+  psicologoTipo?: string | null;
   error?: string;
 }

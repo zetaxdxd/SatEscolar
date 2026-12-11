@@ -65,6 +65,7 @@ export class AuthService {
       puedeVerReportes: Boolean(data.puedeVerReportes),
       esResponsableToe: Boolean(data.esResponsableToe),
       psychologistId: data.psychologistId ?? null,
+      psicologoTipo: data.psicologoTipo ?? null,
     };
 
     localStorage.setItem(this.tokenKey, data.token);
@@ -107,9 +108,9 @@ export class AuthService {
       case 'director':
         return 'DIRECTOR';
       case 'psicologo':
-        return 'PSICÓLOGO';
+        return this.user()?.psicologoTipo === 'practicante' ? 'PSICÓLOGO PRACTICANTE' : 'PSICÓLOGO';
       case 'docente':
-        return 'DOCENTE';
+        return this.user()?.esTutor ? 'DOCENTE TUTOR' : 'DOCENTE';
       case 'estudiante':
         return 'ESTUDIANTE';
       default:

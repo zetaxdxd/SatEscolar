@@ -423,12 +423,36 @@ export class PsicologoComponent implements OnInit {
   readonly expEstudiante = signal<Estudiante | null>(null);
   readonly expHistorial = signal<HistorialExpediente | null>(null);
   readonly expFormatos = signal<FormatoExpediente[]>([]);
+  readonly expGrado = signal<string | null>(null);
+  readonly expSeccionId = signal<number | null>(null);
+  readonly expSeccion = computed(() => {
+    const id = this.expSeccionId();
+    return id ? this.secciones().find((seccion) => seccion.id === id) ?? null : null;
+  });
 
   readonly grados = computed(() => {
     const values = this.secciones()
       .map((seccion) => seccion.grado)
       .filter((grado): grado is string => Boolean(grado));
     return [...new Set(values)];
+  });
+
+  readonly gradosExpediente = computed(() => {
+    const orden = ['1ro', '2do', '3ro', '4to', '5to'];
+    const values = this.secciones()
+      .map((seccion) => seccion.grado)
+      .filter((grado): grado is string => Boolean(grado));
+    return [...new Set(values)].sort((a, b) => {
+      const ia = orden.indexOf(a);
+      const ib = orden.indexOf(b);
+      return (ia === -1 ? 99 : ia) - (ib === -1 ? 99 : ib);
+    });
+  });
+
+  readonly seccionesExpediente = computed(() => {
+    const grado = this.expGrado();
+    if (!grado) return [];
+    return this.secciones().filter((seccion) => seccion.grado === grado);
   });
 
   readonly sesionesDeHoy = computed(() => this.sesionesHoy()?.sesiones ?? []);
@@ -447,13 +471,30 @@ export class PsicologoComponent implements OnInit {
 
   readonly estudiantesExpediente = computed(() => {
     const query = this.expBusqueda().trim().toLowerCase();
-    const lista = this.estudiantes();
-    if (!query) return lista.slice(0, 12);
-    return lista
-      .filter((estudiante) =>
+    const seccionId = this.expSeccionId();
+    const grado = this.expGrado();
+    let lista = this.estudiantes();
+
+    if (seccionId) {
+      lista = lista.filter((estudiante) => estudiante.seccion_id === seccionId);
+    } else if (grado) {
+      const ids = new Set(
+        this.secciones()
+          .filter((seccion) => seccion.grado === grado)
+          .map((seccion) => seccion.id),
+      );
+      lista = lista.filter(
+        (estudiante) => estudiante.seccion_id !== undefined && ids.has(estudiante.seccion_id),
+      );
+    }
+
+    if (query) {
+      lista = lista.filter((estudiante) =>
         `${estudiante.nombres ?? ''} ${estudiante.apellidos ?? ''}`.toLowerCase().includes(query),
-      )
-      .slice(0, 15);
+      );
+    }
+
+    return lista.slice(0, query || grado ? 60 : 12);
   });
 
   readonly sugerenciasIncidencia = computed(() => {
@@ -1035,6 +1076,42 @@ export class PsicologoComponent implements OnInit {
   seleccionarExpediente(estudiante: Estudiante): void {
     this.expEstudiante.set(estudiante);
     this.expBusqueda.set(this.nombreEstudiante(estudiante));
+  }
+
+  seleccionarGradoExpediente(grado: string): void {
+    this.expGrado.set(grado);
+    this.expSeccionId.set(null);
+    this.expEstudiante.set(null);
+    this.expBusqueda.set('');
+  }
+
+  seleccionarSeccionExpediente(seccion: Seccion): void {
+    this.expSeccionId.set(seccion.id);
+    this.expEstudiante.set(null);
+    this.expBusqueda.set('');
+  }
+
+  limpiarFiltroExpediente(): void {
+    this.expGrado.set(null);
+    this.expSeccionId.set(null);
+    this.expEstudiante.set(null);
+    this.expBusqueda.set('');
+  }
+
+  etiquetaGrado(grado: string): string {
+    const etiquetas: Record<string, string> = {
+      '1ro': '1er año',
+      '2do': '2do año',
+      '3ro': '3er año',
+      '4to': '4to año',
+      '5to': '5to año',
+    };
+    return etiquetas[grado] ?? grado;
+  }
+
+  cantidadEstudiantesSeccion(seccion: Seccion): number {
+    if (typeof seccion.total_estudiantes === 'number') return seccion.total_estudiantes;
+    return this.estudiantes().filter((estudiante) => estudiante.seccion_id === seccion.id).length;
   }
 
   async cargarExpediente(): Promise<void> {

@@ -154,7 +154,7 @@
                       <tr>
                         <th>Docente</th>
                         <th>Correo</th>
-                        <th>Tutor</th>
+                        <th>Rol</th>
                         <th>Secciones / Cursos</th>
                         <th>Acciones</th>
                       </tr>
@@ -166,7 +166,7 @@
                           <td>{{ docente.correo || '—' }}</td>
                           <td>
                             <span class="sat-panel-chip" [class.sat-panel-chip--amber]="docente.es_tutor">
-                              {{ docente.es_tutor ? 'Tutor' : 'No' }}
+                              {{ docente.es_tutor ? 'Docente tutor' : 'Docente' }}
                             </span>
                           </td>
                           <td>
@@ -293,6 +293,7 @@
                   <thead>
                     <tr>
                       <th>Psicólogo</th>
+                      <th>Rol</th>
                       <th>Correo</th>
                     </tr>
                   </thead>
@@ -300,6 +301,14 @@
                     @for (psicologo of psicologos(); track psicologo.id) {
                       <tr>
                         <td><b>{{ psicologo.nombres }} {{ psicologo.apellidos }}</b></td>
+                        <td>
+                          <span
+                            class="sat-panel-chip"
+                            [class.sat-panel-chip--amber]="psicologo.tipo === 'practicante'"
+                          >
+                            {{ psicologo.tipo === 'practicante' ? 'Psicólogo practicante' : 'Psicólogo' }}
+                          </span>
+                        </td>
                         <td>{{ psicologo.correo || '—' }}</td>
                       </tr>
                     }

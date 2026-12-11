@@ -36,6 +36,7 @@ interface Psicologo {
   apellidos?: string;
   correo?: string;
   codigo?: string;
+  tipo?: string;
   activo?: boolean;
 }
 

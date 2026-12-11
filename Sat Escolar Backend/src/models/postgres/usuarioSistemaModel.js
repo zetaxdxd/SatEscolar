@@ -21,7 +21,8 @@ async function buscarUsuarioSistemaPorIdentificador(identificador) {
         p.id AS psicologo_id,
         p.nombres,
         p.apellidos,
-        p.codigo AS psicologo_codigo
+        p.codigo AS psicologo_codigo,
+      p.tipo AS psicologo_tipo
       FROM usuarios u
       LEFT JOIN colegios co ON co.id = u.colegio_id
       LEFT JOIN psicologos p

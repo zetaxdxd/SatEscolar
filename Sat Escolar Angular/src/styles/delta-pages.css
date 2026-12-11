@@ -2280,6 +2280,69 @@
   line-height: 1.45;
 }
 
+.sat-ps-exp-filter {
+  display: grid;
+  gap: 10px;
+  margin-top: 14px;
+  padding-top: 14px;
+  border-top: 1px solid #e2e8f0;
+}
+
+.sat-ps-exp-filter-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.sat-ps-exp-filter-head strong {
+  color: #334155;
+  font-size: 12px;
+}
+
+.sat-ps-exp-grado {
+  justify-items: center;
+  text-align: center;
+}
+
+.sat-ps-exp-grado strong {
+  font-size: 13px;
+}
+
+.sat-ps-exp-grado span:not(.sat-ps-card-icon) {
+  color: #64748b;
+  font-size: 10.5px;
+}
+
+.sat-ps-exp-secciones {
+  margin-top: 2px;
+}
+
+.sat-ps-exp-secciones .sat-ps-card small {
+  color: #94a3b8;
+  font-size: 10px;
+}
+
+.sat-ps-exp-resumen {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 8px 10px;
+  border: 1px solid #e2e8f0;
+  border-radius: 10px;
+  background: #f8fafc;
+  color: #475569;
+  font-size: 11px;
+}
+
+@media (max-width: 720px) {
+  .sat-ps-exp-resumen {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+}
+
 .sat-ps-card-icon {
   display: inline-flex;
   align-items: center;

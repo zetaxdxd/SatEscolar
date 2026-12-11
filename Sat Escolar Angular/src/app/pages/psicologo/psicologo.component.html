@@ -1159,6 +1159,69 @@
                 Abrir expediente
               </button>
             </div>
+
+            <div class="sat-ps-exp-filter">
+              <div class="sat-ps-exp-filter-head">
+                <strong>Buscar por grado y sección</strong>
+                @if (expGrado()) {
+                  <button
+                    type="button"
+                    class="sat-panel-btn sat-panel-btn--small sat-panel-btn--ghost"
+                    (click)="limpiarFiltroExpediente()"
+                  >
+                    Ver todos
+                  </button>
+                }
+              </div>
+
+              <div class="sat-ps-grid sat-ps-grid--compact">
+                @for (grado of gradosExpediente(); track grado) {
+                  <button
+                    type="button"
+                    [class]="'sat-ps-card sat-ps-exp-grado' + (expGrado() === grado ? ' sat-ps-card--active' : '')"
+                    (click)="seleccionarGradoExpediente(grado)"
+                  >
+                    <span class="sat-ps-card-icon">{{ grado }}</span>
+                    <strong>{{ etiquetaGrado(grado) }}</strong>
+                    <span>{{ seccionesDelGrado(grado).length }} secciones</span>
+                  </button>
+                } @empty {
+                  <p class="sat-panel-empty">No hay secciones disponibles.</p>
+                }
+              </div>
+
+              @if (expGrado(); as grado) {
+                <div class="sat-ps-grid sat-ps-grid--compact sat-ps-exp-secciones">
+                  @for (seccion of seccionesExpediente(); track seccion.id) {
+                    <button
+                      type="button"
+                      [class]="'sat-ps-card' + (expSeccionId() === seccion.id ? ' sat-ps-card--active' : '')"
+                      (click)="seleccionarSeccionExpediente(seccion)"
+                    >
+                      <strong>Sección {{ seccion.letra }}</strong>
+                      <span>{{ cantidadEstudiantesSeccion(seccion) }} estudiantes</span>
+                      @if (seccion.tutor_nombres) {
+                        <small>Tutor: {{ seccion.tutor_nombres }} {{ seccion.tutor_apellidos }}</small>
+                      }
+                    </button>
+                  } @empty {
+                    <p class="sat-panel-empty">Este grado no tiene secciones.</p>
+                  }
+                </div>
+
+                <div class="sat-ps-exp-resumen">
+                  <span>
+                    Mostrando {{ estudiantesExpediente().length }} estudiante(s) de
+                    {{ etiquetaGrado(grado) }}
+                    @if (expSeccion(); as seccion) {
+                      · Sección {{ seccion.letra }}
+                    }
+                  </span>
+                  <span>Escribe un nombre para filtrar dentro de esta selección.</span>
+                </div>
+              }
+            </div>
+
             <div class="sat-ps-list">
               @for (estudiante of estudiantesExpediente(); track estudiante.id) {
                 <button
