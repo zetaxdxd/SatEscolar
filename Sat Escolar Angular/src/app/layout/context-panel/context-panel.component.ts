@@ -7,9 +7,19 @@ interface Sesion {
   nivel?: string;
   grado?: string;
   letra?: string;
+  dia_tutoria?: number;
+  dia_nombre?: string;
   tutor_nombres?: string;
   tutor_apellidos?: string;
   total_estudiantes?: number;
+}
+
+interface SesionesHoyApi {
+  dia?: string;
+  fecha?: string;
+  sesiones?: Sesion[];
+  proximo_dia?: string | null;
+  proximas_sesiones?: Sesion[];
 }
 
 interface Alerta {
@@ -46,6 +56,9 @@ export class ContextPanelComponent implements OnInit {
   });
 
   readonly sesiones = signal<Sesion[]>([]);
+  readonly proximasSesiones = signal<Sesion[]>([]);
+  readonly proximoDia = signal('');
+  readonly diaActual = signal('');
   readonly alertas = signal<Alerta[]>([]);
   readonly notificaciones = signal<Notificacion[]>([]);
   readonly loadingSesiones = signal(true);
@@ -55,7 +68,13 @@ export class ContextPanelComponent implements OnInit {
   readonly showAllAlertas = signal(false);
   readonly showAllNotificaciones = signal(false);
 
-  readonly sesionesVisibles = computed(() => this.limit(this.sesiones(), this.showAllSesiones()));
+  readonly sesionesVisibles = computed(() => {
+    const fuente = this.sesiones().length ? this.sesiones() : this.proximasSesiones();
+    return this.limit(fuente, this.showAllSesiones());
+  });
+  readonly totalSesiones = computed(() =>
+    Math.max(this.sesiones().length, this.proximasSesiones().length),
+  );
   readonly alertasVisibles = computed(() => this.limit(this.alertas(), this.showAllAlertas()));
   readonly notificacionesVisibles = computed(() =>
     this.limit(this.notificaciones(), this.showAllNotificaciones()),
@@ -66,12 +85,17 @@ export class ContextPanelComponent implements OnInit {
       ? this.api.get<{ alertas?: Alerta[] }>('/postgres/alertas?estado=pendiente&limit=100').catch(() => null)
       : Promise.resolve(null);
     const [sesiones, alertas, notificaciones] = await Promise.all([
-      this.api.get<{ sesiones?: Sesion[] }>('/postgres/psicologia/sesiones-hoy').catch(() => null),
+      this.api.get<SesionesHoyApi>('/postgres/psicologia/sesiones-hoy').catch(() => null),
       alertasRequest,
       this.api.get<Notificacion[]>('/postgres/notificaciones?limite=100&nivel=Secundaria').catch(() => null),
     ]);
 
     this.sesiones.set((sesiones?.sesiones ?? []).filter((item) => this.esSecundaria(item)));
+    this.proximasSesiones.set(
+      (sesiones?.proximas_sesiones ?? []).filter((item) => this.esSecundaria(item)),
+    );
+    this.proximoDia.set(sesiones?.proximo_dia ?? '');
+    this.diaActual.set(sesiones?.dia ?? '');
     this.alertas.set((alertas?.alertas ?? []).filter((item) => this.esSecundaria(item)));
     this.notificaciones.set(Array.isArray(notificaciones) ? notificaciones : []);
     this.loadingSesiones.set(false);

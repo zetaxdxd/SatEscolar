@@ -119,7 +119,7 @@ function hoyLima() {
 
 router.get("/psicologia/sesiones-hoy", async (req, res) => {
   try {
-    const { diaSemana } = hoyLima();
+    const { diaSemana, fecha } = hoyLima();
     const result = await query(`
       SELECT DISTINCT ON (s.id) s.id, s.nivel, s.grado, s.letra, s.nombre, s.dia_tutoria,
         d.nombres AS tutor_nombres, d.apellidos AS tutor_apellidos,
@@ -127,13 +127,31 @@ router.get("/psicologia/sesiones-hoy", async (req, res) => {
       FROM secciones s
       INNER JOIN docente_secciones ds ON ds.seccion_id = s.id
       INNER JOIN docentes d ON d.id = ds.docente_id AND d.activo = TRUE AND d.es_tutor = TRUE
-      WHERE s.dia_tutoria = $1
       ORDER BY s.id, d.nombres
-    `, [diaSemana]);
+    `);
+    const conDia = result.rows.map(r => ({ ...r, dia_nombre: DIAS_SEMANA[r.dia_tutoria] }));
+    const sesiones = conDia.filter(r => Number(r.dia_tutoria) === diaSemana);
+
+    // Si hoy no toca tutoría (fin de semana o día sin programación), mostrar
+    // la siguiente jornada con sesiones para que el panel no quede vacío.
+    let proximoDia = null;
+    let proximasSesiones = [];
+    for (let salto = 1; salto <= 7; salto += 1) {
+      const dia = (diaSemana + salto) % 7;
+      const delDia = conDia.filter(r => Number(r.dia_tutoria) === dia);
+      if (delDia.length) {
+        proximoDia = dia;
+        proximasSesiones = delDia;
+        break;
+      }
+    }
+
     res.json({
       dia: DIAS_SEMANA[diaSemana],
-      fecha: hoyLima().fecha,
-      sesiones: result.rows.map(r => ({ ...r, dia_nombre: DIAS_SEMANA[r.dia_tutoria] }))
+      fecha,
+      sesiones,
+      proximo_dia: proximoDia === null ? null : DIAS_SEMANA[proximoDia],
+      proximas_sesiones: proximasSesiones
     });
   } catch (e) {
     res.status(500).json({ error: e.message });

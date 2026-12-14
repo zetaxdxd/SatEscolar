@@ -1,8 +1,11 @@
 const { query } = require("../config/postgres");
 const { enviarCorreoSimple } = require("../utils/mailer");
 
-function claveDestino(n) {
-  return n.usuario_id ? `u:${n.usuario_id}` : n.docente_id ? `d:${n.docente_id}` : `e:${n.estudiante_id}`;
+function claveDestino(destino) {
+  if (destino.usuarioId) return `u:${destino.usuarioId}`;
+  if (destino.docenteId) return `d:${destino.docenteId}`;
+  if (destino.estudianteId) return `e:${destino.estudianteId}`;
+  return "otro";
 }
 
 async function crearNotificacion({

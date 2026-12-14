@@ -421,6 +421,26 @@ body.sat-has-sidebar {
   gap: 8px;
 }
 
+.sat-side-day {
+  margin: -8px 0 12px;
+  color: #6d7d94;
+  font-size: 11px;
+}
+
+.sat-side-note {
+  margin-bottom: 10px;
+  padding: 9px 10px;
+  border-radius: 10px;
+  background: #fff7ed;
+  color: #9a3412;
+  font-size: 11px;
+  line-height: 1.45;
+}
+
+.sat-side-note b {
+  font-weight: 800;
+}
+
 .sat-side-session {
   background: #edf5ff;
   border-left: 3px solid #4d9af2;

@@ -7,6 +7,7 @@ const {
   listarIncidenciasEstudiante,
   historialEstudiante,
   listarDerivaciones,
+  listarNovedades,
   atenderDerivacion,
   crearDerivacionDirecta,
   crearExpedienteFormato,
@@ -38,6 +39,9 @@ router.get("/estudiantes/:id/historial", historialEstudiante);
 // Incidencias — cualquier rol puede crear
 router.post("/incidencias", crearIncidencia);
 router.get("/incidencias/estudiante/:id", listarIncidenciasEstudiante);
+
+// Novedades del panel (notificaciones + derivaciones pendientes + incidencias nuevas)
+router.get("/novedades", listarNovedades);
 
 // Derivaciones — con expediente + informe
 router.get("/derivaciones", listarDerivaciones);

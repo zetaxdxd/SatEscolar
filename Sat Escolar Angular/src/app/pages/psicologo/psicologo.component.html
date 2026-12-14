@@ -43,31 +43,46 @@
         </div>
 
         <div class="sat-panel-two-col">
-          <article class="sat-panel-card">
+          <article class="sat-panel-card sat-ps-notif-card">
             <div class="sat-panel-card-head">
               <div>
-                <h2>Sesiones de hoy</h2>
-                <p>{{ sesionesHoy()?.dia || 'Sin día configurado' }} · {{ sesionesHoy()?.fecha || '' }}</p>
+                <h2>Notificaciones</h2>
+                <p>Incidencias, derivaciones, alertas y avisos nuevos.</p>
               </div>
-              <span class="sat-panel-chip">{{ sesionesDeHoy().length }}</span>
+              <div class="sat-ps-notif-head">
+                @if (notificacionesNoLeidas() > 0) {
+                  <span class="sat-ps-notif-count">{{ notificacionesNoLeidas() }} nueva(s)</span>
+                } @else {
+                  <span class="sat-panel-chip">Al día</span>
+                }
+                <a class="sat-panel-btn sat-panel-btn--ghost sat-panel-btn--small" routerLink="/app/notificaciones">
+                  Ver todas
+                </a>
+              </div>
             </div>
-            @if (sesionesDeHoy().length) {
+            @if (cargandoNotificaciones()) {
+              <p class="sat-panel-empty">Cargando notificaciones...</p>
+            } @else if (!notificaciones().length) {
+              <p class="sat-panel-empty">No tienes notificaciones por ahora.</p>
+            } @else {
               <div class="sat-ps-list">
-                @for (sesion of sesionesDeHoy(); track sesion.id) {
-                  <div class="sat-ps-list-item">
+                @for (notificacion of notificaciones().slice(0, 6); track notificacion.clave) {
+                  <div
+                    class="sat-ps-list-item sat-ps-notif-item"
+                    [class.sat-ps-notif-item--unread]="!notificacion.leida"
+                  >
                     <div>
-                      <strong>{{ nombreSeccion(sesion) }}</strong>
-                      <span>
-                        Tutor: {{ sesion.tutor_nombres }} {{ sesion.tutor_apellidos }}
-                        · {{ sesion.total_estudiantes ?? 0 }} estudiante(s)
-                      </span>
+                      <span class="sat-ps-notif-type">{{ tipoNotificacion(notificacion.tipo) }}</span>
+                      <strong>{{ notificacion.titulo || 'Notificación' }}</strong>
+                      <span>{{ notificacion.mensaje || '' }}</span>
+                      <small class="sat-ps-notif-time">{{ fecha(notificacion.created_at, true) }}</small>
                     </div>
-                    <span class="sat-panel-chip sat-panel-chip--amber">{{ sesion.nivel }}</span>
+                    @if (!notificacion.leida) {
+                      <span class="sat-ps-notif-dot" title="Sin leer" aria-label="Sin leer"></span>
+                    }
                   </div>
                 }
               </div>
-            } @else {
-              <p class="sat-panel-empty">Hoy no hay tutorías programadas.</p>
             }
           </article>
 

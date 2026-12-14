@@ -1,7 +1,24 @@
 // Expediente integral: perfil bajo + incidencias + derivaciones + historial
 const { query } = require("../../config/postgres");
+const notificacionService = require("../../services/notificacionService");
 const { respuestaError } = require("../../utils/respuestaError");
 const { registrarAcceso } = require("../../utils/auditoria");
+
+const ETIQUETAS_INCIDENCIA = {
+  tardanza_reiterada: "Tardanza reiterada",
+  falta_injustificada: "Falta injustificada",
+  agresion: "Agresión",
+  vandalismo: "Vandalismo",
+  consumo_sospecha: "Consumo (sospecha)",
+  desinteres: "Desinterés",
+  otro: "Otra incidencia"
+};
+
+const ETIQUETAS_DESTINO = {
+  psicologo: "Psicología",
+  direccion: "Dirección",
+  tutor: "Tutoría"
+};
 
 function rolDeUsuario(req) {
   const r = String(req.user?.rol || req.user?.role || "").toLowerCase();
@@ -90,12 +107,33 @@ async function crearIncidencia(req, res) {
     const estudianteId = Number(estudiante_id);
     if (!estudianteId || !tipo || !descripcion) return res.status(400).json({ error: "estudiante_id, tipo y descripcion son obligatorios" });
     const rol = rolDeUsuario(req);
-    const rolCreador = ["docente","tutor","psicologo","director"].includes(rol) ? rol : "docente";
+    const esDocente = rol === "docente" || rol === "tutor";
+    const rolCreador = esDocente
+      ? (req.user?.esTutor ? "tutor" : "docente")
+      : (["psicologo", "director"].includes(rol) ? rol : "docente");
+    const colegioId = Number(req.colegioId) || Number(req.user?.colegioId) || 1;
+    // En incidencias/derivaciones, creado_por/origen_id apuntan a usuarios.
+    // Los docentes se guardan en docente_id para no romper la llave foránea.
+    const creadoPor = esDocente ? null : (Number(req.user?.id) || null);
+    const docenteId = esDocente ? (Number(req.user?.id) || null) : null;
+    const creadorNombre = req.user?.fullName || req.user?.nombre || null;
+    const creadorCorreo = req.user?.email || req.user?.correo || null;
+
     const incRes = await query(`
-      INSERT INTO incidencias (estudiante_id, tipo, descripcion, observacion, creado_por, rol_creador, fecha_incidencia)
-      VALUES ($1,$2,$3,$4,$5,$6, CURRENT_DATE) RETURNING *;
-    `, [estudianteId, tipo, descripcion, observacion||null, req.user.id, rolCreador]);
+      INSERT INTO incidencias
+        (estudiante_id, colegio_id, tipo, descripcion, observacion, creado_por, docente_id,
+         creado_por_nombre, creado_por_correo, rol_creador, fecha_incidencia)
+      VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10, CURRENT_DATE) RETURNING *;
+    `, [estudianteId, colegioId, tipo, descripcion, observacion||null, creadoPor, docenteId,
+        creadorNombre, creadorCorreo, rolCreador]);
     const incidencia = incRes.rows[0];
+
+    const estRes = await query(
+      `SELECT e.nombres, e.apellidos, e.correo, e.seccion_id, s.grado, s.letra, s.nivel
+       FROM estudiantes e JOIN secciones s ON s.id=e.seccion_id WHERE e.id=$1`,
+      [estudianteId]
+    );
+    const estudiante = estRes.rows[0] || {};
 
     // Si pide derivación, crear derivación con expediente
     let derivacion = null;
@@ -103,15 +141,67 @@ async function crearIncidencia(req, res) {
       // Armar expediente snapshot
       const perfilRes = await query("SELECT * FROM perfiles_estudiante WHERE estudiante_id=$1", [estudianteId]);
       const perfil = perfilRes.rows[0] || null;
-      const estRes = await query("SELECT e.nombres, e.apellidos, e.correo, s.grado, s.letra, s.nivel FROM estudiantes e JOIN secciones s ON s.id=e.seccion_id WHERE e.id=$1", [estudianteId]);
-      const estudiante = estRes.rows[0] || {};
       const expediente = { perfil, estudiante, incidencia, observacion: observacion||null, fecha: new Date().toISOString() };
       const derRes = await query(`
-        INSERT INTO derivaciones (incidencia_id, estudiante_id, origen_id, origen_rol, destino, motivo, informe, expediente)
-        VALUES ($1,$2,$3,$4,$5,$6,$7,$8) RETURNING *;
-      `, [incidencia.id, estudianteId, req.user.id, rolCreador, derivar_a, motivo_derivacion||descripcion, informe||observacion||null, JSON.stringify(expediente)]);
+        INSERT INTO derivaciones
+          (incidencia_id, estudiante_id, colegio_id, origen_id, docente_id, origen_nombre,
+           origen_rol, destino, motivo, informe, expediente)
+        VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) RETURNING *;
+      `, [incidencia.id, estudianteId, colegioId, creadoPor, docenteId, creadorNombre,
+          rolCreador, derivar_a, motivo_derivacion||descripcion, informe||observacion||null,
+          JSON.stringify(expediente)]);
       derivacion = derRes.rows[0];
     }
+
+    // Avisar al área destinataria. Si no hay derivación, avisar a psicología y dirección.
+    try {
+      const tipoLabel = ETIQUETAS_INCIDENCIA[tipo] || tipo;
+      const destino = ETIQUETAS_DESTINO[derivar_a] || null;
+      const nombreEstudiante = `${estudiante.nombres || ""} ${estudiante.apellidos || ""}`.trim() || "el estudiante";
+      const seccion = `${estudiante.grado || ""} ${estudiante.letra || ""}`.trim();
+      const titulo = destino ? `Incidencia derivada a ${destino}` : "Nueva incidencia registrada";
+      const mensaje = [
+        `${creadorNombre || "El personal"} registró una incidencia de "${tipoLabel}" para ${nombreEstudiante}${seccion ? ` (${seccion})` : ""}.`,
+        String(descripcion || "").trim() ? `Detalle: ${String(descripcion).trim().slice(0, 180)}.` : null,
+        destino ? `Derivada a ${destino}.` : null
+      ].filter(Boolean).join(" ");
+
+      const base = { colegioId, tipo: "incidencia", titulo, mensaje, incidenciaId: incidencia.id };
+      const excluirUsuarioId = esDocente ? null : creadoPor;
+      if (derivar_a === "tutor") {
+        const tutorRes = await query(
+          `SELECT d.id, d.correo FROM docentes d
+           JOIN docente_secciones ds ON ds.docente_id = d.id
+           WHERE ds.seccion_id = $1 AND d.es_tutor = TRUE AND d.activo = TRUE
+           ORDER BY d.id LIMIT 1`,
+          [Number(estudiante.seccion_id) || 0]
+        );
+        const tutor = tutorRes.rows[0];
+        if (tutor && !(docenteId && Number(docenteId) === Number(tutor.id))) {
+          await notificacionService.crearNotificacion({
+            ...base,
+            docenteId: tutor.id,
+            email: tutor.correo || null,
+            enviarEmail: Boolean(tutor.correo)
+          });
+        } else if (!tutor) {
+          await notificacionService.notificarRoles({
+            ...base,
+            roles: ["psicologo", "director"],
+            excluirUsuarioId
+          });
+        }
+      } else if (derivar_a === "direccion") {
+        await notificacionService.notificarRoles({ ...base, roles: ["director"], excluirUsuarioId });
+      } else if (derivar_a === "psicologo") {
+        await notificacionService.notificarRoles({ ...base, roles: ["psicologo"], excluirUsuarioId });
+      } else {
+        await notificacionService.notificarRoles({ ...base, roles: ["psicologo", "director"], excluirUsuarioId });
+      }
+    } catch (notifError) {
+      console.error("No se pudieron crear las notificaciones de la incidencia:", notifError.message);
+    }
+
     res.status(201).json({ incidencia, derivacion });
   } catch (e) { respuestaError(res, e); }
 }
@@ -165,15 +255,150 @@ async function listarDerivaciones(req, res) {
     else { where += ` AND d.estado='pendiente'`; }
     const q = await query(`
       SELECT d.*, e.nombres, e.apellidos, e.correo as estudiante_correo, s.grado, s.letra, s.nivel,
-             u.correo as origen_correo
+             COALESCE(u.correo, doc.correo) as origen_correo,
+             COALESCE(d.origen_nombre, CONCAT(doc.nombres, ' ', doc.apellidos)) as origen_nombre
       FROM derivaciones d
       JOIN estudiantes e ON e.id=d.estudiante_id
       JOIN secciones s ON s.id=e.seccion_id
       LEFT JOIN usuarios u ON u.id=d.origen_id
+      LEFT JOIN docentes doc ON doc.id=d.docente_id
       ${where}
       ORDER BY d.fecha_derivacion DESC LIMIT 50
     `, params);
     res.json(q.rows);
+  } catch (e) { respuestaError(res, e); }
+}
+
+// Novedades del panel: mezcla notificaciones, derivaciones pendientes e incidencias recientes
+async function listarNovedades(req, res) {
+  try {
+    const rol = rolDeUsuario(req);
+    if (!["psicologo", "director"].includes(rol)) {
+      return res.status(403).json({ error: "No autorizado para consultar novedades" });
+    }
+    const colegioId = Number(req.colegioId) || Number(req.user?.colegioId) || 1;
+    const limite = Math.min(30, Math.max(1, Number(req.query.limite) || 20));
+    const destino = rol === "director" ? "direccion" : "psicologo";
+
+    const [notificaciones, noLeidasNotificaciones, derivaciones, incidencias] = await Promise.all([
+      notificacionService.listarNotificaciones(req.user, { limite: 30 }),
+      notificacionService.contarNoLeidas(req.user).catch(() => 0),
+      query(`
+        SELECT d.id, d.incidencia_id, d.estudiante_id, d.destino, d.motivo, d.fecha_derivacion,
+               e.nombres, e.apellidos, s.grado, s.letra, s.nivel,
+               i.tipo AS incidencia_tipo
+        FROM derivaciones d
+        JOIN estudiantes e ON e.id = d.estudiante_id
+        JOIN secciones s ON s.id = e.seccion_id
+        LEFT JOIN incidencias i ON i.id = d.incidencia_id
+        WHERE d.estado = 'pendiente' AND d.destino = $1
+          AND COALESCE(d.colegio_id, s.colegio_id, 1) = $2
+        ORDER BY d.fecha_derivacion DESC, d.id DESC
+        LIMIT 20
+      `, [destino, colegioId]),
+      query(`
+        SELECT i.id, i.estudiante_id, i.tipo, i.descripcion, i.creado_por_nombre,
+               i.rol_creador, i.fecha_incidencia,
+               COALESCE(i.created_at, i.fecha_incidencia::timestamptz) AS creado_en,
+               e.nombres, e.apellidos, s.grado, s.letra
+        FROM incidencias i
+        JOIN estudiantes e ON e.id = i.estudiante_id
+        JOIN secciones s ON s.id = e.seccion_id
+        WHERE COALESCE(i.colegio_id, s.colegio_id, 1) = $1
+          AND i.fecha_incidencia >= CURRENT_DATE - INTERVAL '30 days'
+        ORDER BY i.fecha_incidencia DESC, i.id DESC
+        LIMIT 20
+      `, [colegioId])
+    ]);
+
+    const nombreEstudiante = (fila) =>
+      `${fila.nombres || ""} ${fila.apellidos || ""}`.trim() || "Estudiante";
+    const seccionEstudiante = (fila) =>
+      `${fila.grado || ""} ${fila.letra || ""}`.trim();
+
+    const items = [];
+    const incidenciasEnFeed = new Set();
+
+    for (const d of derivaciones.rows) {
+      const seccion = seccionEstudiante(d);
+      const tipoIncidencia = d.incidencia_tipo ? (ETIQUETAS_INCIDENCIA[d.incidencia_tipo] || d.incidencia_tipo) : null;
+      items.push({
+        clave: `derivacion:${d.id}`,
+        id: d.id,
+        tipo: d.incidencia_id ? "incidencia_derivada" : "derivacion",
+        titulo: d.incidencia_id
+          ? `Incidencia derivada a ${ETIQUETAS_DESTINO[d.destino] || d.destino}`
+          : `Derivación a ${ETIQUETAS_DESTINO[d.destino] || d.destino}`,
+        mensaje: [
+          `${nombreEstudiante(d)}${seccion ? ` (${seccion})` : ""}`,
+          tipoIncidencia ? `Incidencia: ${tipoIncidencia}.` : null,
+          String(d.motivo || "").trim() ? `Motivo: ${String(d.motivo).trim().slice(0, 160)}.` : null
+        ].filter(Boolean).join(" "),
+        leida: false,
+        created_at: d.fecha_derivacion,
+        estudiante_id: d.estudiante_id,
+        fuente: "derivacion"
+      });
+      if (d.incidencia_id) incidenciasEnFeed.add(Number(d.incidencia_id));
+    }
+
+    const haceSieteDias = Date.now() - 7 * 24 * 60 * 60 * 1000;
+    for (const i of incidencias.rows) {
+      if (incidenciasEnFeed.has(Number(i.id))) continue;
+      const seccion = seccionEstudiante(i);
+      const fecha = i.creado_en || i.fecha_incidencia;
+      const esReciente = fecha ? new Date(fecha).getTime() >= haceSieteDias : false;
+      items.push({
+        clave: `incidencia:${i.id}`,
+        id: i.id,
+        tipo: "incidencia",
+        titulo: `Incidencia: ${ETIQUETAS_INCIDENCIA[i.tipo] || i.tipo}`,
+        mensaje: `${nombreEstudiante(i)}${seccion ? ` (${seccion})` : ""} · ${String(i.descripcion || "").trim().slice(0, 160)}`,
+        leida: !esReciente,
+        created_at: fecha,
+        estudiante_id: i.estudiante_id,
+        fuente: "incidencia"
+      });
+    }
+
+    for (const n of notificaciones) {
+      // Las derivaciones pendientes y las incidencias ya se listan arriba.
+      if (n.tipo === "derivacion") continue;
+      if (n.incidencia_id && incidenciasEnFeed.has(Number(n.incidencia_id))) continue;
+      items.push({
+        clave: `notificacion:${n.id}`,
+        id: n.id,
+        tipo: n.tipo,
+        titulo: n.titulo,
+        mensaje: n.mensaje,
+        leida: Boolean(n.leida),
+        created_at: n.created_at,
+        estudiante_id: n.estudiante_id || null,
+        fuente: "notificacion"
+      });
+    }
+
+    const prioridad = (item) => {
+      if (item.fuente === "derivacion") return 3;
+      if (item.fuente === "incidencia") return item.leida ? 1 : 2;
+      // Las alertas de riesgo ya tienen su propia tarjeta en el panel.
+      if (String(item.tipo || "").startsWith("alerta")) return 0;
+      return item.leida ? 1 : 2;
+    };
+    items.sort((a, b) => {
+      const pa = prioridad(a);
+      const pb = prioridad(b);
+      if (pa !== pb) return pb - pa;
+      const fa = a.created_at ? new Date(a.created_at).getTime() : 0;
+      const fb = b.created_at ? new Date(b.created_at).getTime() : 0;
+      return fb - fa;
+    });
+
+    res.json({
+      items: items.slice(0, limite),
+      total: items.length,
+      no_leidas: Number(noLeidasNotificaciones || 0)
+    });
   } catch (e) { respuestaError(res, e); }
 }
 
@@ -193,13 +418,64 @@ async function crearDerivacionDirecta(req, res) {
     if (!estudianteId || !destino || !motivo) return res.status(400).json({ error: "estudiante_id, destino y motivo son obligatorios" });
     if (!["psicologo","tutor","direccion"].includes(destino)) return res.status(400).json({ error: "destino inválido" });
     const rol = rolDeUsuario(req);
+    const esDocente = rol === "docente" || rol === "tutor";
+    const rolCreador = esDocente
+      ? (req.user?.esTutor ? "tutor" : "docente")
+      : (["psicologo", "director"].includes(rol) ? rol : "docente");
+    const colegioId = Number(req.colegioId) || Number(req.user?.colegioId) || 1;
+    const origenId = esDocente ? null : (Number(req.user?.id) || null);
+    const docenteId = esDocente ? (Number(req.user?.id) || null) : null;
+    const origenNombre = req.user?.fullName || req.user?.nombre || null;
     const perfilRes = await query("SELECT * FROM perfiles_estudiante WHERE estudiante_id=$1", [estudianteId]);
-    const estRes = await query("SELECT e.nombres, e.apellidos, e.correo, s.grado, s.letra FROM estudiantes e JOIN secciones s ON s.id=e.seccion_id WHERE e.id=$1", [estudianteId]);
-    const expediente = { perfil: perfilRes.rows[0]||null, estudiante: estRes.rows[0]||null, fecha: new Date().toISOString() };
+    const estRes = await query("SELECT e.nombres, e.apellidos, e.correo, e.seccion_id, s.grado, s.letra FROM estudiantes e JOIN secciones s ON s.id=e.seccion_id WHERE e.id=$1", [estudianteId]);
+    const estudiante = estRes.rows[0] || {};
+    const expediente = { perfil: perfilRes.rows[0]||null, estudiante, fecha: new Date().toISOString() };
     const q = await query(`
-      INSERT INTO derivaciones (estudiante_id, origen_id, origen_rol, destino, motivo, informe, expediente)
-      VALUES ($1,$2,$3,$4,$5,$6,$7) RETURNING *;
-    `, [estudianteId, req.user.id, rol, destino, motivo, informe||motivo, JSON.stringify(expediente)]);
+      INSERT INTO derivaciones
+        (estudiante_id, colegio_id, origen_id, docente_id, origen_nombre, origen_rol,
+         destino, motivo, informe, expediente)
+      VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) RETURNING *;
+    `, [estudianteId, colegioId, origenId, docenteId, origenNombre, rolCreador, destino, motivo, informe||motivo, JSON.stringify(expediente)]);
+
+    try {
+      const nombreEstudiante = `${estudiante.nombres || ""} ${estudiante.apellidos || ""}`.trim() || "el estudiante";
+      const seccion = `${estudiante.grado || ""} ${estudiante.letra || ""}`.trim();
+      const base = {
+        colegioId,
+        tipo: "derivacion",
+        titulo: `Derivación a ${ETIQUETAS_DESTINO[destino] || destino}`,
+        mensaje: `${origenNombre || "El personal"} derivó a ${nombreEstudiante}${seccion ? ` (${seccion})` : ""}. Motivo: ${String(motivo).trim().slice(0, 180)}.`,
+        excluirUsuarioId: origenId,
+        excluirDocenteId: docenteId
+      };
+      if (destino === "tutor") {
+        const tutorRes = await query(
+          `SELECT d.id, d.correo FROM docentes d
+           JOIN docente_secciones ds ON ds.docente_id = d.id
+           WHERE ds.seccion_id = $1 AND d.es_tutor = TRUE AND d.activo = TRUE
+           ORDER BY d.id LIMIT 1`,
+          [Number(estudiante.seccion_id) || 0]
+        );
+        const tutor = tutorRes.rows[0];
+        if (tutor && !(docenteId && Number(docenteId) === Number(tutor.id))) {
+          await notificacionService.crearNotificacion({
+            ...base,
+            docenteId: tutor.id,
+            email: tutor.correo || null,
+            enviarEmail: Boolean(tutor.correo)
+          });
+        } else if (!tutor) {
+          await notificacionService.notificarRoles({ ...base, roles: ["psicologo", "director"] });
+        }
+      } else if (destino === "direccion") {
+        await notificacionService.notificarRoles({ ...base, roles: ["director"] });
+      } else {
+        await notificacionService.notificarRoles({ ...base, roles: ["psicologo"] });
+      }
+    } catch (notifError) {
+      console.error("No se pudo notificar la derivación:", notifError.message);
+    }
+
     res.status(201).json(q.rows[0]);
   } catch (e) { respuestaError(res, e); }
 }
@@ -478,6 +754,7 @@ module.exports = {
   listarIncidenciasEstudiante,
   historialEstudiante,
   listarDerivaciones,
+  listarNovedades,
   atenderDerivacion,
   crearDerivacionDirecta,
   crearExpedienteFormato,

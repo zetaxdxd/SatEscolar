@@ -2147,6 +2147,67 @@
   background: #eff6ff;
 }
 
+.sat-ps-notif-card {
+  min-width: 0;
+}
+
+.sat-ps-notif-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+
+.sat-ps-notif-count {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 9px;
+  border-radius: 999px;
+  background: #fee2e2;
+  color: #b91c1c;
+  font-size: 10px;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.sat-ps-notif-item {
+  align-items: flex-start;
+}
+
+.sat-ps-notif-item--unread {
+  border-left: 3px solid #dc2626;
+  background: #fff7f7;
+}
+
+.sat-ps-notif-type {
+  color: #b91c1c !important;
+  font-size: 9px !important;
+  font-weight: 800;
+  letter-spacing: .35px;
+  text-transform: uppercase;
+}
+
+.sat-ps-notif-item--unread strong {
+  color: #7f1d1d;
+}
+
+.sat-ps-notif-time {
+  color: #94a3b8;
+  font-size: 10px;
+}
+
+.sat-ps-notif-dot {
+  flex: 0 0 auto;
+  width: 9px;
+  height: 9px;
+  margin-top: 4px;
+  border-radius: 50%;
+  background: #dc2626;
+  box-shadow: 0 0 0 3px rgba(220, 38, 38, .14);
+}
+
 .sat-ps-badge {
   display: inline-flex;
   align-items: center;

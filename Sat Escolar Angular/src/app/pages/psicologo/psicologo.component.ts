@@ -9,7 +9,7 @@ import {
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
-import { ActivatedRoute } from '@angular/router';
+import { ActivatedRoute, RouterLink } from '@angular/router';
 import { ApiService } from '../../core/api.service';
 import { AuthService } from '../../core/auth.service';
 
@@ -33,10 +33,16 @@ interface Dashboard {
   totalAlertas?: number;
 }
 
-interface SesionesHoy {
-  dia?: string;
-  fecha?: string;
-  sesiones?: Seccion[];
+interface NovedadPanel {
+  clave: string;
+  id: number;
+  tipo?: string;
+  titulo?: string;
+  mensaje?: string;
+  leida?: boolean;
+  created_at?: string;
+  fuente?: string;
+  estudiante_id?: number | null;
 }
 
 interface Alerta {
@@ -361,7 +367,7 @@ const DIAS = ['Domingo', 'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', '
 
 @Component({
   selector: 'app-psicologo',
-  imports: [FormsModule],
+  imports: [FormsModule, RouterLink],
   templateUrl: './psicologo.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
@@ -379,7 +385,9 @@ export class PsicologoComponent implements OnInit {
   readonly notice = signal('');
 
   readonly dashboard = signal<Dashboard | null>(null);
-  readonly sesionesHoy = signal<SesionesHoy | null>(null);
+  readonly notificaciones = signal<NovedadPanel[]>([]);
+  readonly notificacionesNoLeidas = signal(0);
+  readonly cargandoNotificaciones = signal(false);
   readonly alertas = signal<Alerta[]>([]);
   readonly alertasHistorial = signal<Alerta[]>([]);
   readonly mostrarHistorial = signal(false);
@@ -454,8 +462,6 @@ export class PsicologoComponent implements OnInit {
     if (!grado) return [];
     return this.secciones().filter((seccion) => seccion.grado === grado);
   });
-
-  readonly sesionesDeHoy = computed(() => this.sesionesHoy()?.sesiones ?? []);
 
   readonly estudiantesDeSeccion = computed(() => {
     const seccion = this.segSeccion();
@@ -622,6 +628,36 @@ export class PsicologoComponent implements OnInit {
     return fecha.toLocaleString('es-PE', conHora
       ? { dateStyle: 'medium', timeStyle: 'short' }
       : { dateStyle: 'medium' });
+  }
+
+  tipoNotificacion(tipo?: string): string {
+    const etiquetas: Record<string, string> = {
+      caso: 'Caso',
+      alerta: 'Alerta',
+      derivacion: 'Derivación',
+      rendimiento: 'Rendimiento',
+      cuestionario: 'Cuestionario',
+      asignacion: 'Asignación',
+      cuenta_creada: 'Cuenta',
+      caso_asignado: 'Asignación',
+      caso_derivado: 'Derivación',
+      caso_cerrado: 'Cierre',
+      caso_accion: 'Seguimiento',
+      derivacion_externa: 'Derivación externa',
+      alerta_riesgo: 'Alerta',
+      incidencia: 'Incidencia',
+      incidencia_derivada: 'Incidencia derivada',
+      alerta_docente: 'Alerta docente',
+      alerta_protocolo: 'Protocolo',
+    };
+    const clave = tipo?.trim();
+    if (!clave) return 'Aviso';
+    return (
+      etiquetas[clave] ??
+      clave
+        .replaceAll('_', ' ')
+        .replace(/\b\w/g, (letra) => letra.toUpperCase())
+    );
   }
 
   nivelClase(nivel?: string): string {
@@ -1223,7 +1259,7 @@ export class PsicologoComponent implements OnInit {
         case 'ps-inicio':
           await Promise.all([
             this.cargarDashboard(),
-            this.cargarSesionesHoy(),
+            this.cargarNotificacionesPanel(),
             this.cargarAlertas(),
             this.cargarSecciones(),
           ]);
@@ -1286,13 +1322,26 @@ export class PsicologoComponent implements OnInit {
     }
   }
 
-  private async cargarSesionesHoy(): Promise<void> {
+  private async cargarNotificacionesPanel(): Promise<void> {
+    this.cargandoNotificaciones.set(true);
     try {
-      this.sesionesHoy.set(
-        await this.api.get<SesionesHoy>('/postgres/psicologia/sesiones-hoy'),
+      const respuesta = await this.api.get<
+        { items?: NovedadPanel[]; no_leidas?: number } | NovedadPanel[]
+      >('/postgres/novedades?limite=20');
+      const items = Array.isArray(respuesta) ? respuesta : respuesta.items;
+      const lista = Array.isArray(items) ? items : [];
+      this.notificaciones.set(lista);
+      this.notificacionesNoLeidas.set(
+        Array.isArray(respuesta)
+          ? lista.filter((item) => !item.leida).length
+          : Number(respuesta.no_leidas) || 0,
       );
-    } catch {
-      this.sesionesHoy.set({ sesiones: [] });
+    } catch (error) {
+      this.notificaciones.set([]);
+      this.notificacionesNoLeidas.set(0);
+      this.error.set(this.mensajeError(error));
+    } finally {
+      this.cargandoNotificaciones.set(false);
     }
   }
 

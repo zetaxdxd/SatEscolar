@@ -11,6 +11,7 @@ import { DomSanitizer, SafeHtml } from '@angular/platform-browser';
 import { NavigationEnd, Router, RouterLink, RouterOutlet } from '@angular/router';
 import { Subscription } from 'rxjs';
 import { filter } from 'rxjs/operators';
+import { ApiService } from '../../core/api.service';
 import { AuthService } from '../../core/auth.service';
 import { MENU, MenuItem } from '../../core/menu.config';
 import { ContextPanelComponent } from '../context-panel/context-panel.component';
@@ -33,11 +34,13 @@ interface TopbarLink {
 })
 export class ShellComponent implements OnInit, AfterViewInit, OnDestroy {
   readonly auth = inject(AuthService);
+  private readonly api = inject(ApiService);
   private readonly router = inject(Router);
   private readonly sanitizer = inject(DomSanitizer);
 
   readonly user = this.auth.user;
   readonly roleLabel = computed(() => this.auth.roleLabel());
+  readonly noLeidas = signal(0);
   readonly title = signal('SAT Escolar');
   readonly subtitle = signal('Sistema de Alerta Temprana');
   readonly darkTopbar = signal(false);
@@ -57,6 +60,7 @@ export class ShellComponent implements OnInit, AfterViewInit, OnDestroy {
       }));
   });
   private navSub?: Subscription;
+  private notifTimer?: ReturnType<typeof setInterval>;
   private scrollEl?: HTMLElement;
   private readonly scrollHandler = () => {
     if (!this.scrollEl) return;
@@ -69,12 +73,15 @@ export class ShellComponent implements OnInit, AfterViewInit, OnDestroy {
 
   ngOnInit(): void {
     this.updateTitle(this.router.url);
+    void this.cargarNoLeidas();
+    this.notifTimer = setInterval(() => void this.cargarNoLeidas(), 60_000);
     this.navSub = this.router.events
       .pipe(filter((event): event is NavigationEnd => event instanceof NavigationEnd))
       .subscribe((event) => {
         this.currentUrl.set(event.urlAfterRedirects);
         this.updateTitle(event.urlAfterRedirects);
         this.closeSidebar();
+        void this.cargarNoLeidas();
       });
   }
 
@@ -96,6 +103,7 @@ export class ShellComponent implements OnInit, AfterViewInit, OnDestroy {
   ngOnDestroy(): void {
     document.body.classList.remove('sat-sidebar-open');
     this.navSub?.unsubscribe();
+    if (this.notifTimer) clearInterval(this.notifTimer);
     this.scrollEl?.removeEventListener('scroll', this.scrollHandler);
   }
 
@@ -114,6 +122,17 @@ export class ShellComponent implements OnInit, AfterViewInit, OnDestroy {
   logout(): void {
     this.auth.logout();
     void this.router.navigateByUrl('/login');
+  }
+
+  private async cargarNoLeidas(): Promise<void> {
+    try {
+      const resumen = await this.api.get<{ no_leidas?: number }>(
+        '/postgres/notificaciones/resumen',
+      );
+      this.noLeidas.set(Number(resumen.no_leidas) || 0);
+    } catch {
+      this.noLeidas.set(0);
+    }
   }
 
   private updateTitle(url: string): void {

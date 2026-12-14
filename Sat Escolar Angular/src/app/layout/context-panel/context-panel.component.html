@@ -1,11 +1,19 @@
 <aside class="sat-context-panel">
   <div class="sat-side-card">
-    <h3>Sesión de hoy</h3>
+    <h3>Sesiones de hoy</h3>
+    @if (diaActual()) {
+      <p class="sat-side-day">{{ diaActual() }}</p>
+    }
     @if (loadingSesiones()) {
       <div class="sat-side-empty">Cargando...</div>
-    } @else if (!sesiones().length) {
+    } @else if (!sesiones().length && !proximasSesiones().length) {
       <div class="sat-side-empty">Hoy no hay sesiones programadas.</div>
     } @else {
+      @if (!sesiones().length) {
+        <div class="sat-side-note">
+          Hoy no hay tutorías programadas. Próxima jornada: <b>{{ proximoDia() }}</b>.
+        </div>
+      }
       <div class="sat-side-list">
         @for (sesion of sesionesVisibles(); track $index) {
           <div class="sat-side-session">
@@ -14,7 +22,7 @@
           </div>
         }
       </div>
-      @if (sesiones().length > 5) {
+      @if (totalSesiones() > 5) {
         <button type="button" class="sat-side-more" (click)="toggleSesiones()" [attr.aria-expanded]="showAllSesiones()">
           <span>{{ showAllSesiones() ? 'Ver menos' : 'Ver más' }}</span>
           <svg [class.up]="showAllSesiones()" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>

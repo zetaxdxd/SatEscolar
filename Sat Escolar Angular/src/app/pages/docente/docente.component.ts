@@ -1104,10 +1104,9 @@ export class DocenteComponent implements OnInit {
         informe: this.incidencia.observacion.trim() || null,
       });
       this.notice.set('Incidencia registrada.');
-      this.incidencia.descripcion = '';
-      this.incidencia.observacion = '';
-      this.incidencia.motivo = '';
-      this.incidencia.derivarA = '';
+      this.incEstudiante.set(null);
+      this.incBusqueda.set('');
+      this.incidencia = { tipo: '', descripcion: '', observacion: '', derivarA: '', motivo: '' };
     });
   }
 

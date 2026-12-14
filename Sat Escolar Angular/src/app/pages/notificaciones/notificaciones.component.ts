@@ -86,6 +86,10 @@ export class NotificacionesComponent implements OnInit {
       caso_accion: 'Seguimiento',
       derivacion_externa: 'Derivación externa',
       alerta_riesgo: 'Alerta',
+      incidencia: 'Incidencia',
+      incidencia_derivada: 'Incidencia derivada',
+      alerta_docente: 'Alerta docente',
+      alerta_protocolo: 'Protocolo',
     };
     const clave = tipo?.trim();
     if (!clave) return 'Aviso';
