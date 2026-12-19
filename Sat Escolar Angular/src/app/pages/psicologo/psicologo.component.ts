@@ -9,7 +9,7 @@ import {
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
-import { ActivatedRoute, RouterLink } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { ApiService } from '../../core/api.service';
 import { AuthService } from '../../core/auth.service';
 
@@ -43,6 +43,38 @@ interface NovedadPanel {
   created_at?: string;
   fuente?: string;
   estudiante_id?: number | null;
+  origen?: string;
+  ruta?: string | null;
+  query?: Record<string, string | number | null> | null;
+}
+
+interface IncidenciaBandeja {
+  id: number;
+  estudiante_id?: number;
+  estudiante?: string;
+  seccion?: string;
+  tipo?: string;
+  tipo_label?: string;
+  descripcion?: string;
+  observacion?: string | null;
+  fecha?: string;
+  registrado_por?: string | null;
+  carpeta: string;
+  carpeta_etiqueta?: string;
+  carpeta_grupo?: string;
+  derivacion_id?: number | null;
+  derivacion_estado?: string | null;
+  derivacion_motivo?: string | null;
+  derivacion_informe?: string | null;
+  fecha_derivacion?: string | null;
+}
+
+interface CarpetaIncidencias {
+  clave: string;
+  etiqueta: string;
+  grupo: string;
+  total: number;
+  pendientes: number;
 }
 
 interface Alerta {
@@ -240,6 +272,7 @@ interface Derivacion {
   atendida_en?: string;
   origen_correo?: string;
   origen_rol?: string;
+  origen_nombre?: string;
 }
 
 interface Estudiante {
@@ -375,6 +408,7 @@ export class PsicologoComponent implements OnInit {
   readonly auth = inject(AuthService);
   private readonly api = inject(ApiService);
   private readonly route = inject(ActivatedRoute);
+  private readonly router = inject(Router);
   private readonly destroyRef = inject(DestroyRef);
 
   readonly section = signal('ps-inicio');
@@ -423,6 +457,22 @@ export class PsicologoComponent implements OnInit {
   readonly docFecha = signal(this.hoy());
 
   readonly incidentes = signal<IncidenteReporte[]>([]);
+  readonly incVista = signal<'mias' | 'todas' | 'anonimos'>('mias');
+  readonly incBandeja = signal<IncidenciaBandeja[]>([]);
+  readonly incCarpetas = signal<CarpetaIncidencias[]>([]);
+  readonly incCarpeta = signal<string | null>(null);
+  readonly incSeleccion = signal<IncidenciaBandeja | null>(null);
+  readonly incMostrarFormulario = signal(false);
+  readonly cargandoBandeja = signal(false);
+  readonly incBandejaFiltrada = computed(() => {
+    const carpeta = this.incCarpeta();
+    const lista = this.incBandeja();
+    return carpeta ? lista.filter((item) => item.carpeta === carpeta) : lista;
+  });
+  readonly incPendientes = computed(
+    () => this.incBandeja().filter((item) => item.derivacion_estado === 'pendiente').length,
+  );
+  readonly incAnonimosNuevos = computed(() => this.incidentes().filter((item) => !item.leido).length);
   readonly incidenteDetalle = signal<IncidenteReporte | null>(null);
   readonly incBusqueda = signal('');
   readonly incEstudiante = signal<Estudiante | null>(null);
@@ -597,7 +647,7 @@ export class PsicologoComponent implements OnInit {
       'ps-derivaciones': 'Estudiantes derivados a psicología.',
       'ps-expediente': 'Historial, incidencias y documentos del estudiante.',
       'ps-documentacion': 'Respaldo diario de documentos generados.',
-      'ps-incidencias': 'Reportes anónimos recibidos.',
+      'ps-incidencias': 'Incidencias derivadas a ti, agrupadas por quién las envió.',
     };
     return subtitulos[this.section()] ?? '';
   }
@@ -1249,7 +1299,116 @@ export class PsicologoComponent implements OnInit {
       this.incEstudiante.set(null);
       this.incBusqueda.set('');
       this.incidencia = { tipo: '', descripcion: '', observacion: '', derivarA: '', motivo: '' };
+      this.incMostrarFormulario.set(false);
+      if (this.incVista() !== 'anonimos') await this.cargarBandeja(this.incVista() as 'mias' | 'todas');
     });
+  }
+
+  // ── Notificaciones del inicio ──────────────────────────────────────────
+  async abrirNotificacion(item: NovedadPanel): Promise<void> {
+    if (item.fuente === 'notificacion' && !item.leida) {
+      this.notificaciones.update((lista) =>
+        lista.map((n) => (n.clave === item.clave ? { ...n, leida: true } : n)),
+      );
+      this.notificacionesNoLeidas.update((total) => Math.max(0, total - 1));
+      this.api.put(`/postgres/notificaciones/${item.id}/leida`, {}).catch(() => null);
+    }
+    const queryParams: Record<string, string | number> = {};
+    for (const [clave, valor] of Object.entries(item.query ?? {})) {
+      if (valor !== null && valor !== undefined && valor !== '') queryParams[clave] = valor;
+    }
+    await this.router.navigate([item.ruta || '/app/notificaciones'], { queryParams });
+  }
+
+  iconoNotificacion(item: NovedadPanel): string {
+    const tipo = String(item.tipo || '');
+    if (tipo === 'incidencia_derivada' || tipo === 'derivacion' || tipo === 'caso_derivado') return '↪';
+    if (tipo.startsWith('incidencia')) return '!';
+    if (tipo.startsWith('alerta')) return '⚠';
+    if (tipo.startsWith('caso')) return '●';
+    return '✉';
+  }
+
+  // ── Bandeja de incidencias ─────────────────────────────────────────────
+  async cambiarVistaIncidencias(vista: 'mias' | 'todas' | 'anonimos'): Promise<void> {
+    this.incVista.set(vista);
+    this.incCarpeta.set(null);
+    this.incSeleccion.set(null);
+    this.incidenteDetalle.set(null);
+    if (vista === 'anonimos') {
+      await this.cargarIncidentes();
+    } else {
+      await this.cargarBandeja(vista);
+    }
+  }
+
+  elegirCarpeta(clave: string): void {
+    this.incCarpeta.update((actual) => (actual === clave ? null : clave));
+    this.incSeleccion.set(null);
+  }
+
+  carpetaIcono(grupo?: string): string {
+    const iconos: Record<string, string> = {
+      direccion: '🏫',
+      tutor: '🧑‍🏫',
+      docente: '👩‍🏫',
+      psicologia: '🧠',
+    };
+    return iconos[grupo ?? ''] ?? '📁';
+  }
+
+  async atenderDerivacionIncidencia(item: IncidenciaBandeja): Promise<void> {
+    if (!item.derivacion_id) return;
+    await this.ejecutar(async () => {
+      await this.api.post(`/postgres/derivaciones/${item.derivacion_id}/atender`, {});
+      this.notice.set('Derivación marcada como atendida.');
+      const actualizada = { ...item, derivacion_estado: 'atendida' };
+      this.incBandeja.update((lista) => lista.map((i) => (i.id === item.id ? actualizada : i)));
+      this.incCarpetas.update((lista) =>
+        lista.map((c) =>
+          c.clave === item.carpeta ? { ...c, pendientes: Math.max(0, c.pendientes - 1) } : c,
+        ),
+      );
+      this.incSeleccion.set(actualizada);
+    });
+  }
+
+  private async abrirIncidencias(): Promise<void> {
+    const params = this.route.snapshot.queryParamMap;
+    const ambito = params.get('ambito');
+    const vista: 'mias' | 'todas' | 'anonimos' =
+      ambito === 'todas' || ambito === 'anonimos' ? ambito : 'mias';
+    this.incVista.set(vista);
+    this.incSeleccion.set(null);
+    this.incidenteDetalle.set(null);
+    await Promise.all([
+      vista === 'anonimos' ? Promise.resolve() : this.cargarBandeja(vista),
+      this.cargarIncidentes(),
+    ]);
+    const carpeta = params.get('carpeta');
+    this.incCarpeta.set(carpeta && this.incCarpetas().some((c) => c.clave === carpeta) ? carpeta : null);
+    const incidenciaId = Number(params.get('incidencia'));
+    if (incidenciaId) {
+      const encontrada = this.incBandeja().find((item) => item.id === incidenciaId) ?? null;
+      this.incSeleccion.set(encontrada);
+    }
+  }
+
+  private async cargarBandeja(ambito: 'mias' | 'todas'): Promise<void> {
+    this.cargandoBandeja.set(true);
+    try {
+      const data = await this.api.get<{ items?: IncidenciaBandeja[]; carpetas?: CarpetaIncidencias[] }>(
+        `/postgres/incidencias?ambito=${ambito}`,
+      );
+      this.incBandeja.set(Array.isArray(data.items) ? data.items : []);
+      this.incCarpetas.set(Array.isArray(data.carpetas) ? data.carpetas : []);
+    } catch (error) {
+      this.incBandeja.set([]);
+      this.incCarpetas.set([]);
+      this.error.set(this.mensajeError(error));
+    } finally {
+      this.cargandoBandeja.set(false);
+    }
   }
 
   private async cargarSeccion(section: string): Promise<void> {
@@ -1299,7 +1458,7 @@ export class PsicologoComponent implements OnInit {
           await this.cargarDocumentos();
           break;
         case 'ps-incidencias':
-          await this.cargarIncidentes();
+          await this.abrirIncidencias();
           break;
         default:
           await this.cargarDashboard();
@@ -1326,7 +1485,7 @@ export class PsicologoComponent implements OnInit {
     this.cargandoNotificaciones.set(true);
     try {
       const respuesta = await this.api.get<
-        { items?: NovedadPanel[]; no_leidas?: number } | NovedadPanel[]
+        { items?: NovedadPanel[]; no_leidas?: number; nuevas?: number } | NovedadPanel[]
       >('/postgres/novedades?limite=20');
       const items = Array.isArray(respuesta) ? respuesta : respuesta.items;
       const lista = Array.isArray(items) ? items : [];
@@ -1334,7 +1493,7 @@ export class PsicologoComponent implements OnInit {
       this.notificacionesNoLeidas.set(
         Array.isArray(respuesta)
           ? lista.filter((item) => !item.leida).length
-          : Number(respuesta.no_leidas) || 0,
+          : Number(respuesta.nuevas ?? respuesta.no_leidas) || 0,
       );
     } catch (error) {
       this.notificaciones.set([]);

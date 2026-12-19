@@ -53,6 +53,7 @@ async function notificarRoles({
   mensaje,
   casoId = null,
   incidenciaId = null,
+  estudianteId = null,
   excluirUsuarioId = null,
   excluirDocenteId = null,
   enviarEmail = true
@@ -99,7 +100,7 @@ async function notificarRoles({
       const n = await crearNotificacion({
         usuarioId: d.usuarioId || null,
         docenteId: d.docenteId || null,
-        estudianteId: d.estudianteId || null,
+        estudianteId: d.estudianteId || estudianteId || null,
         colegioId,
         tipo,
         titulo,
@@ -157,7 +158,7 @@ async function listarNotificaciones(user, { soloNoLeidas = false, limite = 50, n
     filtro = `docente_id = $${params.length}`;
   } else if (rol === "estudiante") {
     params.push(Number(user.studentId || user.id));
-    filtro = `estudiante_id = $${params.length}`;
+    filtro = `estudiante_id = $${params.length} AND usuario_id IS NULL AND docente_id IS NULL`;
   } else {
     params.push(Number(user.id));
     filtro = `usuario_id = $${params.length}`;
@@ -194,7 +195,7 @@ async function contarNoLeidas(user) {
     filtro = `docente_id = $1`;
   } else if (rol === "estudiante") {
     params.push(Number(user.studentId || user.id));
-    filtro = `estudiante_id = $1`;
+    filtro = `estudiante_id = $1 AND usuario_id IS NULL AND docente_id IS NULL`;
   } else {
     params.push(Number(user.id));
     filtro = `usuario_id = $1`;
@@ -209,8 +210,9 @@ async function marcarLeida(id, user) {
   let valor = Number(user.id);
   if (rol === "docente") { campo = "docente_id"; valor = Number(user.id); }
   if (rol === "estudiante") { campo = "estudiante_id"; valor = Number(user.studentId || user.id); }
+  const soloAlumno = rol === "estudiante" ? " AND usuario_id IS NULL AND docente_id IS NULL" : "";
   const r = await query(
-    `UPDATE notificaciones SET leida = TRUE WHERE id = $1 AND ${campo} = $2 RETURNING *`,
+    `UPDATE notificaciones SET leida = TRUE WHERE id = $1 AND ${campo} = $2${soloAlumno} RETURNING *`,
     [Number(id), valor]
   );
   return r.rows[0] || null;
@@ -222,7 +224,8 @@ async function marcarTodasLeidas(user) {
   let valor = Number(user.id);
   if (rol === "docente") { campo = "docente_id"; valor = Number(user.id); }
   if (rol === "estudiante") { campo = "estudiante_id"; valor = Number(user.studentId || user.id); }
-  const r = await query(`UPDATE notificaciones SET leida = TRUE WHERE ${campo} = $1 AND leida = FALSE RETURNING id`, [valor]);
+  const soloAlumno = rol === "estudiante" ? " AND usuario_id IS NULL AND docente_id IS NULL" : "";
+  const r = await query(`UPDATE notificaciones SET leida = TRUE WHERE ${campo} = $1 AND leida = FALSE${soloAlumno} RETURNING id`, [valor]);
   return r.rowCount;
 }
 

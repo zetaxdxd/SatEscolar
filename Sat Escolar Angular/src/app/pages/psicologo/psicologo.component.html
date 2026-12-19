@@ -66,11 +66,15 @@
               <p class="sat-panel-empty">No tienes notificaciones por ahora.</p>
             } @else {
               <div class="sat-ps-list">
-                @for (notificacion of notificaciones().slice(0, 6); track notificacion.clave) {
-                  <div
-                    class="sat-ps-list-item sat-ps-notif-item"
+                @for (notificacion of notificaciones().slice(0, 8); track notificacion.clave) {
+                  <button
+                    type="button"
+                    class="sat-ps-list-item sat-ps-list-button sat-ps-notif-item"
                     [class.sat-ps-notif-item--unread]="!notificacion.leida"
+                    [attr.data-tipo]="notificacion.tipo"
+                    (click)="abrirNotificacion(notificacion)"
                   >
+                    <span class="sat-ps-notif-icon" aria-hidden="true">{{ iconoNotificacion(notificacion) }}</span>
                     <div>
                       <span class="sat-ps-notif-type">{{ tipoNotificacion(notificacion.tipo) }}</span>
                       <strong>{{ notificacion.titulo || 'Notificación' }}</strong>
@@ -80,7 +84,7 @@
                     @if (!notificacion.leida) {
                       <span class="sat-ps-notif-dot" title="Sin leer" aria-label="Sin leer"></span>
                     }
-                  </div>
+                  </button>
                 }
               </div>
             }
@@ -1013,7 +1017,7 @@
                     <strong>{{ derivacion.nombres }} {{ derivacion.apellidos }}</strong>
                     <span>{{ derivacion.grado }} {{ derivacion.letra }} · {{ derivacion.motivo }}</span>
                     <span>
-                      Destino: {{ derivacion.destino }} · Origen: {{ derivacion.origen_correo || derivacion.origen_rol }}
+                      Te lo derivó: {{ derivacion.origen_nombre || derivacion.origen_correo || derivacion.origen_rol }}
                       · {{ fecha(derivacion.fecha_derivacion, true) }}
                     </span>
                   </div>
@@ -1298,15 +1302,36 @@
       }
 
       @case ('ps-incidencias') {
+        <div class="sat-ps-inc-toolbar">
+          <div class="sat-ps-tabs" role="tablist" aria-label="Vista de incidencias">
+            <button type="button" role="tab" [class.active]="incVista() === 'mias'" [attr.aria-selected]="incVista() === 'mias'" (click)="cambiarVistaIncidencias('mias')">
+              Derivadas a mí
+              @if (incVista() === 'mias' && incPendientes()) {
+                <span class="sat-ps-tab-count">{{ incPendientes() }}</span>
+              }
+            </button>
+            <button type="button" role="tab" [class.active]="incVista() === 'todas'" [attr.aria-selected]="incVista() === 'todas'" (click)="cambiarVistaIncidencias('todas')">
+              Todas las incidencias
+            </button>
+            <button type="button" role="tab" [class.active]="incVista() === 'anonimos'" [attr.aria-selected]="incVista() === 'anonimos'" (click)="cambiarVistaIncidencias('anonimos')">
+              Reportes anónimos
+              @if (incAnonimosNuevos()) {
+                <span class="sat-ps-tab-count">{{ incAnonimosNuevos() }}</span>
+              }
+            </button>
+          </div>
+          <button type="button" class="sat-panel-btn" (click)="incMostrarFormulario.set(!incMostrarFormulario())">
+            {{ incMostrarFormulario() ? 'Cerrar formulario' : '+ Registrar incidencia' }}
+          </button>
+        </div>
+
+        @if (incMostrarFormulario()) {
         <article class="sat-panel-card">
           <div class="sat-panel-card-head">
             <div>
               <h2>Registrar incidencia</h2>
-              <p>Reportes anónimos y alertas del personal.</p>
+              <p>Si la derivas, el área destino recibe una notificación con tu nombre.</p>
             </div>
-            <button type="button" class="sat-panel-btn sat-panel-btn--ghost" (click)="cargarIncidentes()">
-              Actualizar
-            </button>
           </div>
           <form class="sat-panel-form" (ngSubmit)="crearIncidencia()">
             <label class="sat-ps-search">
@@ -1348,8 +1373,7 @@
                 <span>Derivar a</span>
                 <select [(ngModel)]="incidencia.derivarA" name="incDerivar">
                   <option value="">Sin derivación</option>
-                  <option value="psicologo">Psicólogo</option>
-                  <option value="tutor">Tutor</option>
+                  <option value="tutor">Docente tutor de la sección</option>
                   <option value="direccion">Dirección</option>
                 </select>
               </label>
@@ -1371,51 +1395,185 @@
             </button>
           </form>
         </article>
+        }
 
-        <article class="sat-panel-card">
-          <div class="sat-panel-card-head">
-            <div>
-              <h2>Reportes anónimos</h2>
-              <p>Reportes recibidos de estudiantes y docentes.</p>
-            </div>
-            <span class="sat-panel-chip">{{ incidentes().length }}</span>
-          </div>
-          @if (incidentes().length) {
-            <div class="sat-ps-list">
-              @for (incidente of incidentes(); track incidente.id) {
-                <button type="button" class="sat-ps-list-item sat-ps-list-button" (click)="incidenteDetalle.set(incidente)">
-                  <div>
-                    <strong>{{ incidente.seccion || 'Anónimo' }}</strong>
-                    <span>{{ incidente.descripcion }}</span>
-                    <span>{{ fecha(incidente.fecha, true) }}</span>
-                  </div>
-                  <span [class]="'sat-ps-badge ' + (incidente.leido ? 'bajo' : 'alto')">
-                    {{ incidente.leido ? 'Revisado' : 'Nuevo' }}
-                  </span>
-                </button>
-              }
-            </div>
-          } @else {
-            <p class="sat-panel-empty">Sin reportes anónimos.</p>
-          }
-        </article>
-
-        @if (incidenteDetalle(); as incidente) {
-          <article class="sat-panel-card sat-ps-detail">
+        @if (incVista() !== 'anonimos') {
+          <article class="sat-panel-card">
             <div class="sat-panel-card-head">
               <div>
-                <h2>Detalle del reporte</h2>
-                <p>{{ fecha(incidente.fecha, true) }} · {{ incidente.seccion || 'Anónimo' }}</p>
+                <h2>{{ incVista() === 'mias' ? 'Derivaciones recibidas' : 'Incidencias del colegio' }}</h2>
+                <p>
+                  {{ incVista() === 'mias'
+                    ? 'Abre una carpeta para ver quién te derivó cada incidencia.'
+                    : 'Todas las incidencias registradas, agrupadas por quién las reportó.' }}
+                </p>
               </div>
-              <button type="button" class="sat-panel-btn sat-panel-btn--ghost" (click)="incidenteDetalle.set(null)">
-                Cerrar
+              <button type="button" class="sat-panel-btn sat-panel-btn--ghost sat-panel-btn--small" (click)="cambiarVistaIncidencias(incVista())">
+                Actualizar
               </button>
             </div>
-            <p>{{ incidente.descripcion }}</p>
-            @if (incidente.foto_base64) {
-              <img [src]="incidente.foto_base64" alt="Evidencia del reporte" class="sat-ps-evidence" />
+
+            @if (cargandoBandeja()) {
+              <p class="sat-panel-empty">Cargando incidencias...</p>
+            } @else if (!incBandeja().length) {
+              <p class="sat-panel-empty">
+                {{ incVista() === 'mias' ? 'Nadie te ha derivado incidencias todavía.' : 'No hay incidencias registradas.' }}
+              </p>
+            } @else {
+              <div class="sat-ps-folders" role="list">
+                <button
+                  type="button"
+                  class="sat-ps-folder"
+                  role="listitem"
+                  [class.active]="!incCarpeta()"
+                  (click)="incCarpeta.set(null); incSeleccion.set(null)"
+                >
+                  <span class="sat-ps-folder-icon" aria-hidden="true">🗂️</span>
+                  <span class="sat-ps-folder-text">
+                    <strong>Todas</strong>
+                    <small>{{ incBandeja().length }} incidencia(s)</small>
+                  </span>
+                </button>
+                @for (carpeta of incCarpetas(); track carpeta.clave) {
+                  <button
+                    type="button"
+                    class="sat-ps-folder"
+                    role="listitem"
+                    [class.active]="incCarpeta() === carpeta.clave"
+                    [attr.data-grupo]="carpeta.grupo"
+                    [title]="carpeta.etiqueta"
+                    (click)="elegirCarpeta(carpeta.clave)"
+                  >
+                    <span class="sat-ps-folder-icon" aria-hidden="true">{{ carpetaIcono(carpeta.grupo) }}</span>
+                    <span class="sat-ps-folder-text">
+                      <strong>{{ carpeta.etiqueta }}</strong>
+                      <small>{{ carpeta.total }} incidencia(s)</small>
+                    </span>
+                    @if (carpeta.pendientes) {
+                      <span class="sat-ps-folder-badge" [title]="carpeta.pendientes + ' pendiente(s)'">{{ carpeta.pendientes }}</span>
+                    }
+                  </button>
+                }
+              </div>
+
+              <div class="sat-ps-list">
+                @for (item of incBandejaFiltrada(); track item.id) {
+                  <button
+                    type="button"
+                    class="sat-ps-list-item sat-ps-list-button"
+                    [class.sat-ps-inc-item--active]="incSeleccion()?.id === item.id"
+                    (click)="incSeleccion.set(incSeleccion()?.id === item.id ? null : item)"
+                  >
+                    <div>
+                      <span class="sat-ps-notif-type">{{ item.carpeta_etiqueta }}</span>
+                      <strong>{{ item.estudiante }} · {{ item.seccion }}</strong>
+                      <span>{{ item.tipo_label }} — {{ item.descripcion }}</span>
+                      <small class="sat-ps-notif-time">{{ fecha(item.fecha_derivacion || item.fecha, true) }}</small>
+                    </div>
+                    @if (item.derivacion_estado) {
+                      <span [class]="'sat-ps-badge ' + (item.derivacion_estado === 'pendiente' ? 'alto' : 'bajo')">
+                        {{ item.derivacion_estado === 'pendiente' ? 'Pendiente' : 'Atendida' }}
+                      </span>
+                    } @else {
+                      <span class="sat-ps-badge bajo">Registrada</span>
+                    }
+                  </button>
+                } @empty {
+                  <p class="sat-panel-empty">Esta carpeta no tiene incidencias.</p>
+                }
+              </div>
             }
           </article>
+
+          @if (incSeleccion(); as item) {
+            <article class="sat-panel-card sat-ps-detail">
+              <div class="sat-panel-card-head">
+                <div>
+                  <h2>{{ item.tipo_label }} · {{ item.estudiante }}</h2>
+                  <p>{{ item.seccion }} · {{ fecha(item.fecha, true) }}</p>
+                </div>
+                <button type="button" class="sat-panel-btn sat-panel-btn--ghost sat-panel-btn--small" (click)="incSeleccion.set(null)">
+                  Cerrar
+                </button>
+              </div>
+              <dl class="sat-ps-inc-detail">
+                <dt>{{ item.derivacion_id ? 'Te lo derivó' : 'Reportado por' }}</dt>
+                <dd>{{ item.carpeta_etiqueta }}@if (item.registrado_por && item.carpeta_grupo !== 'tutor' && item.carpeta_grupo !== 'docente') { · {{ item.registrado_por }} }</dd>
+                <dt>Descripción</dt>
+                <dd>{{ item.descripcion || '—' }}</dd>
+                @if (item.observacion) {
+                  <dt>Observación</dt>
+                  <dd>{{ item.observacion }}</dd>
+                }
+                @if (item.derivacion_id) {
+                  <dt>Motivo de derivación</dt>
+                  <dd>{{ item.derivacion_motivo || '—' }}</dd>
+                  @if (item.derivacion_informe && item.derivacion_informe !== item.observacion) {
+                    <dt>Informe</dt>
+                    <dd>{{ item.derivacion_informe }}</dd>
+                  }
+                  <dt>Estado</dt>
+                  <dd>{{ item.derivacion_estado === 'pendiente' ? 'Pendiente de atención' : 'Atendida' }}</dd>
+                }
+              </dl>
+              <div class="sat-panel-inline-actions">
+                @if (item.derivacion_id && item.derivacion_estado === 'pendiente') {
+                  <button type="button" class="sat-panel-btn" [disabled]="saving()" (click)="atenderDerivacionIncidencia(item)">
+                    Marcar como atendida
+                  </button>
+                }
+                <a class="sat-panel-btn sat-panel-btn--ghost" routerLink="/app/psicologo/ps-seguimiento">
+                  Registrar seguimiento
+                </a>
+              </div>
+            </article>
+          }
+        } @else {
+          <article class="sat-panel-card">
+            <div class="sat-panel-card-head">
+              <div>
+                <h2>Reportes anónimos</h2>
+                <p>Reportes recibidos de estudiantes.</p>
+              </div>
+              <span class="sat-panel-chip">{{ incidentes().length }}</span>
+            </div>
+            @if (incidentes().length) {
+              <div class="sat-ps-list">
+                @for (incidente of incidentes(); track incidente.id) {
+                  <button type="button" class="sat-ps-list-item sat-ps-list-button" (click)="incidenteDetalle.set(incidente)">
+                    <div>
+                      <strong>{{ incidente.seccion || 'Anónimo' }}</strong>
+                      <span>{{ incidente.descripcion }}</span>
+                      <span>{{ fecha(incidente.fecha, true) }}</span>
+                    </div>
+                    <span [class]="'sat-ps-badge ' + (incidente.leido ? 'bajo' : 'alto')">
+                      {{ incidente.leido ? 'Revisado' : 'Nuevo' }}
+                    </span>
+                  </button>
+                }
+              </div>
+            } @else {
+              <p class="sat-panel-empty">Sin reportes anónimos.</p>
+            }
+          </article>
+
+          @if (incidenteDetalle(); as incidente) {
+            <article class="sat-panel-card sat-ps-detail">
+              <div class="sat-panel-card-head">
+                <div>
+                  <h2>Detalle del reporte</h2>
+                  <p>{{ fecha(incidente.fecha, true) }} · {{ incidente.seccion || 'Anónimo' }}</p>
+                </div>
+                <button type="button" class="sat-panel-btn sat-panel-btn--ghost" (click)="incidenteDetalle.set(null)">
+                  Cerrar
+                </button>
+              </div>
+              <p>{{ incidente.descripcion }}</p>
+              @if (incidente.foto_base64) {
+                <img [src]="incidente.foto_base64" alt="Evidencia del reporte" class="sat-ps-evidence" />
+              }
+            </article>
+          }
         }
       }
     }

@@ -111,7 +111,7 @@ router.get("/psicologia/secciones-asignadas", async (req, res) => {
 });
 
 // Sesiones de tutoría de HOY (según día asignado por el director, hora Lima UTC-5)
-const DIAS_SEMANA = ["Domingo", "Lunes", "Martes", "Miercoles", "Jueves", "Viernes", "Sabado"];
+const DIAS_SEMANA = ["Domingo", "Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado"];
 function hoyLima() {
   const ahora = new Date(Date.now() - 5 * 60 * 60 * 1000); // UTC-5 Peru sin DST
   return { diaSemana: ahora.getUTCDay(), fecha: ahora.toISOString().slice(0, 10) };
@@ -146,9 +146,29 @@ router.get("/psicologia/sesiones-hoy", async (req, res) => {
       }
     }
 
+    // Citas de seguimiento psicopedagógico programadas para hoy (próxima fecha
+    // registrada en la última intervención de cada caso).
+    let citas = [];
+    try {
+      const citasRes = await query(`
+        SELECT DISTINCT ON (sp.estudiante_id)
+               sp.id, sp.estudiante_id, sp.caso_id, sp.tipo_intervencion, sp.proxima_fecha,
+               e.nombres, e.apellidos, s.grado, s.letra, s.nivel
+        FROM seguimientos_psicopedagogicos sp
+        JOIN estudiantes e ON e.id = sp.estudiante_id
+        JOIN secciones s ON s.id = e.seccion_id
+        WHERE sp.proxima_fecha::date = $1::date
+        ORDER BY sp.estudiante_id, sp.fecha_intervencion DESC NULLS LAST, sp.id DESC
+      `, [fecha]);
+      citas = citasRes.rows;
+    } catch (_) {
+      citas = [];
+    }
+
     res.json({
       dia: DIAS_SEMANA[diaSemana],
       fecha,
+      citas,
       sesiones,
       proximo_dia: proximoDia === null ? null : DIAS_SEMANA[proximoDia],
       proximas_sesiones: proximasSesiones

@@ -4260,3 +4260,187 @@ button.sat-doc-att:hover {
     font-size: 22px;
   }
 }
+
+/* ── Inicio psicólogo: notificaciones accionables ───────────────────── */
+.sat-ps-notif-item > div {
+  flex: 1 1 auto;
+}
+
+.sat-ps-notif-icon {
+  display: inline-grid;
+  place-items: center;
+  flex: 0 0 auto;
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  background: #eff6ff;
+  color: #1d4ed8;
+  font-size: 13px;
+  font-weight: 800;
+}
+
+.sat-ps-notif-item[data-tipo^="incidencia"] .sat-ps-notif-icon {
+  background: #fef3c7;
+  color: #b45309;
+}
+
+.sat-ps-notif-item[data-tipo^="alerta"] .sat-ps-notif-icon {
+  background: #fee2e2;
+  color: #b91c1c;
+}
+
+/* ── Bandeja de incidencias por carpetas ────────────────────────────── */
+.sat-ps-inc-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 14px;
+}
+
+.sat-ps-tabs {
+  display: inline-flex;
+  gap: 4px;
+  padding: 4px;
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
+  background: #fff;
+  flex-wrap: wrap;
+}
+
+.sat-ps-tabs button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 12px;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  color: #475569;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.sat-ps-tabs button:hover {
+  background: #f1f5f9;
+}
+
+.sat-ps-tabs button.active {
+  background: #1d4ed8;
+  color: #fff;
+}
+
+.sat-ps-tab-count {
+  min-width: 18px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: #dc2626;
+  color: #fff;
+  font-size: 10px;
+  text-align: center;
+}
+
+.sat-ps-folders {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  gap: 8px;
+  margin-bottom: 14px;
+}
+
+.sat-ps-folder {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
+  background: #f8fafc;
+  color: #0f172a;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color .15s ease, background .15s ease, box-shadow .15s ease;
+}
+
+.sat-ps-folder:hover {
+  border-color: #bfdbfe;
+  background: #fff;
+}
+
+.sat-ps-folder.active {
+  border-color: #2563eb;
+  background: #eff6ff;
+  box-shadow: 0 0 0 3px rgba(37, 99, 235, .12);
+}
+
+.sat-ps-folder-icon {
+  flex: 0 0 auto;
+  font-size: 20px;
+  line-height: 1;
+}
+
+.sat-ps-folder-text {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.sat-ps-folder-text strong {
+  overflow: hidden;
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sat-ps-folder-text small {
+  color: #64748b;
+  font-size: 10.5px;
+}
+
+.sat-ps-folder-badge {
+  margin-left: auto;
+  min-width: 20px;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: #dc2626;
+  color: #fff;
+  font-size: 10px;
+  font-weight: 800;
+  text-align: center;
+}
+
+.sat-ps-inc-item--active {
+  border-color: #2563eb;
+  background: #eff6ff;
+}
+
+.sat-ps-inc-detail {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 8px 16px;
+  margin: 0 0 14px;
+  font-size: 12.5px;
+}
+
+.sat-ps-inc-detail dt {
+  color: #64748b;
+  font-weight: 700;
+}
+
+.sat-ps-inc-detail dd {
+  margin: 0;
+  color: #0f172a;
+}
+
+.sat-side-subtitle {
+  margin: 10px 0 6px;
+  color: #64748b;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: .35px;
+  text-transform: uppercase;
+}

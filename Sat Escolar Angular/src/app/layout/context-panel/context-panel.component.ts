@@ -14,9 +14,21 @@ interface Sesion {
   total_estudiantes?: number;
 }
 
+interface CitaHoy {
+  id?: number;
+  estudiante_id?: number;
+  tipo_intervencion?: string;
+  nombres?: string;
+  apellidos?: string;
+  grado?: string;
+  letra?: string;
+  nivel?: string;
+}
+
 interface SesionesHoyApi {
   dia?: string;
   fecha?: string;
+  citas?: CitaHoy[];
   sesiones?: Sesion[];
   proximo_dia?: string | null;
   proximas_sesiones?: Sesion[];
@@ -55,7 +67,11 @@ export class ContextPanelComponent implements OnInit {
     return role === 'director' || role === 'psicologo';
   });
 
+  // En el inicio del psicólogo las notificaciones ya se muestran al centro.
+  readonly mostrarComunicados = computed(() => this.auth.role() !== 'psicologo');
+
   readonly sesiones = signal<Sesion[]>([]);
+  readonly citas = signal<CitaHoy[]>([]);
   readonly proximasSesiones = signal<Sesion[]>([]);
   readonly proximoDia = signal('');
   readonly diaActual = signal('');
@@ -87,13 +103,16 @@ export class ContextPanelComponent implements OnInit {
     const [sesiones, alertas, notificaciones] = await Promise.all([
       this.api.get<SesionesHoyApi>('/postgres/psicologia/sesiones-hoy').catch(() => null),
       alertasRequest,
-      this.api.get<Notificacion[]>('/postgres/notificaciones?limite=100&nivel=Secundaria').catch(() => null),
+      this.mostrarComunicados()
+        ? this.api.get<Notificacion[]>('/postgres/notificaciones?limite=100&nivel=Secundaria').catch(() => null)
+        : Promise.resolve(null),
     ]);
 
     this.sesiones.set((sesiones?.sesiones ?? []).filter((item) => this.esSecundaria(item)));
     this.proximasSesiones.set(
       (sesiones?.proximas_sesiones ?? []).filter((item) => this.esSecundaria(item)),
     );
+    this.citas.set((sesiones?.citas ?? []).filter((item) => this.esSecundaria(item)));
     this.proximoDia.set(sesiones?.proximo_dia ?? '');
     this.diaActual.set(sesiones?.dia ?? '');
     this.alertas.set((alertas?.alertas ?? []).filter((item) => this.esSecundaria(item)));
@@ -117,6 +136,10 @@ export class ContextPanelComponent implements OnInit {
 
   nombreSesion(sesion: Sesion): string {
     return sesion.nombre || `${sesion.grado ?? ''} ${sesion.letra ?? ''}`.trim() || 'Sección';
+  }
+
+  nombreCita(cita: CitaHoy): string {
+    return `${cita.nombres ?? ''} ${cita.apellidos ?? ''}`.trim() || 'Estudiante';
   }
 
   tutorSesion(sesion: Sesion): string {

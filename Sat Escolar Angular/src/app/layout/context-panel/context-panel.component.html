@@ -4,6 +4,18 @@
     @if (diaActual()) {
       <p class="sat-side-day">{{ diaActual() }}</p>
     }
+    @if (!loadingSesiones() && citas().length) {
+      <p class="sat-side-subtitle">Citas de seguimiento</p>
+      <div class="sat-side-list">
+        @for (cita of citas(); track cita.id ?? $index) {
+          <div class="sat-side-session">
+            <strong>{{ nombreCita(cita) }}</strong>
+            <span>{{ cita.grado }} {{ cita.letra }} · {{ cita.tipo_intervencion || 'Seguimiento' }}</span>
+          </div>
+        }
+      </div>
+      <p class="sat-side-subtitle">Tutorías</p>
+    }
     @if (loadingSesiones()) {
       <div class="sat-side-empty">Cargando...</div>
     } @else if (!sesiones().length && !proximasSesiones().length) {
@@ -60,6 +72,7 @@
     }
   </div>
 
+  @if (mostrarComunicados()) {
   <div class="sat-side-card">
     <h3>Comunicados</h3>
     @if (loadingNotificaciones()) {
@@ -86,4 +99,5 @@
       }
     }
   </div>
+  }
 </aside>

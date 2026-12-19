@@ -5,6 +5,7 @@ const {
   obtenerPerfilEstudiante,
   crearIncidencia,
   listarIncidenciasEstudiante,
+  listarBandejaIncidencias,
   historialEstudiante,
   listarDerivaciones,
   listarNovedades,
@@ -37,6 +38,7 @@ router.get("/estudiantes/:id/perfil", obtenerPerfilEstudiante);
 router.get("/estudiantes/:id/historial", historialEstudiante);
 
 // Incidencias — cualquier rol puede crear
+router.get("/incidencias", listarBandejaIncidencias);
 router.post("/incidencias", crearIncidencia);
 router.get("/incidencias/estudiante/:id", listarIncidenciasEstudiante);
 
