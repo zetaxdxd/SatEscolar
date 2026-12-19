@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, OnDestroy, OnInit, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { ActivatedRoute } from '@angular/router';
+import { ActivatedRoute, RouterLink } from '@angular/router';
 import { Subscription } from 'rxjs';
 import { ApiService } from '../../core/api.service';
 import { AuthService } from '../../core/auth.service';
@@ -93,7 +93,7 @@ interface RespuestaVerificacion {
 
 @Component({
   selector: 'app-director',
-  imports: [FormsModule],
+  imports: [FormsModule, RouterLink],
   templateUrl: './director.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })

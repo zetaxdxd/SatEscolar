@@ -33,7 +33,15 @@
     } @else {
       <div class="sat-notif-list">
         @for (notificacion of visibles(); track notificacion.id) {
-          <article class="sat-notif-item" [class.sat-notif-unread]="!notificacion.leida">
+          <article
+            class="sat-notif-item"
+            [class.sat-notif-unread]="!notificacion.leida"
+            [class.sat-notif-item--link]="destino(notificacion)"
+            [attr.role]="destino(notificacion) ? 'link' : null"
+            [attr.tabindex]="destino(notificacion) ? 0 : null"
+            (click)="abrir(notificacion)"
+            (keydown.enter)="abrir(notificacion)"
+          >
             <div class="sat-notif-icon" aria-hidden="true">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                 <path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9" />
@@ -48,7 +56,12 @@
                 </div>
                 <time>{{ fecha(notificacion.created_at) }}</time>
               </div>
-              <p>{{ notificacion.mensaje || '' }}</p>
+              <p>
+                {{ notificacion.mensaje || '' }}
+                @if (destino(notificacion)) {
+                  <span class="sat-notif-go">Abrir →</span>
+                }
+              </p>
               @if (notificacion.leida) {
                 <span class="sat-notif-read">Leída</span>
               } @else {
@@ -56,7 +69,7 @@
                   type="button"
                   class="sat-delta-btn sat-delta-btn-light sat-notif-action"
                   [disabled]="saving()"
-                  (click)="marcarLeida(notificacion.id)"
+                  (click)="$event.stopPropagation(); marcarLeida(notificacion.id)"
                 >
                   Marcar como leída
                 </button>

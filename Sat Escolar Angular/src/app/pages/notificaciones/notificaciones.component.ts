@@ -1,5 +1,8 @@
 import { ChangeDetectionStrategy, Component, OnInit, computed, inject, signal } from '@angular/core';
+import { Router } from '@angular/router';
 import { ApiService } from '../../core/api.service';
+import { AuthService } from '../../core/auth.service';
+import { DestinoNotificacion, destinoNotificacion } from '../../core/rutas-notificacion';
 
 interface Notificacion {
   id: number;
@@ -8,6 +11,8 @@ interface Notificacion {
   mensaje?: string;
   leida?: boolean;
   created_at?: string;
+  incidencia_id?: number | null;
+  estudiante_id?: number | null;
 }
 
 @Component({
@@ -17,6 +22,8 @@ interface Notificacion {
 })
 export class NotificacionesComponent implements OnInit {
   private readonly api = inject(ApiService);
+  private readonly auth = inject(AuthService);
+  private readonly router = inject(Router);
 
   readonly notificaciones = signal<Notificacion[]>([]);
   readonly noLeidas = signal(0);
@@ -56,6 +63,19 @@ export class NotificacionesComponent implements OnInit {
     } finally {
       this.saving.set(false);
     }
+  }
+
+  destino(notificacion: Notificacion): DestinoNotificacion | null {
+    return destinoNotificacion(this.auth.role(), notificacion);
+  }
+
+  async abrir(notificacion: Notificacion): Promise<void> {
+    const destino = this.destino(notificacion);
+    if (!destino) return;
+    if (!notificacion.leida) {
+      this.api.put(`/postgres/notificaciones/${notificacion.id}/leida`, {}).catch(() => null);
+    }
+    await this.router.navigate([destino.ruta], { queryParams: destino.queryParams ?? {} });
   }
 
   async marcarTodas(): Promise<void> {

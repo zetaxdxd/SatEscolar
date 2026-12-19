@@ -1,8 +1,10 @@
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
+import { Router } from '@angular/router';
 import { ApiService } from '../../core/api.service';
 import { AuthService } from '../../core/auth.service';
 
 interface Sesion {
+  id?: number | string;
   nombre?: string;
   nivel?: string;
   grado?: string;
@@ -35,6 +37,8 @@ interface SesionesHoyApi {
 }
 
 interface Alerta {
+  id?: number | string;
+  estudiante_id?: number | string;
   nivel_riesgo?: string;
   nivel?: string;
   descripcion?: string;
@@ -48,6 +52,7 @@ interface Alerta {
 }
 
 interface Notificacion {
+  id?: number | string;
   titulo?: string;
   mensaje?: string;
   leida?: boolean;
@@ -61,6 +66,7 @@ interface Notificacion {
 export class ContextPanelComponent implements OnInit {
   private readonly api = inject(ApiService);
   private readonly auth = inject(AuthService);
+  private readonly router = inject(Router);
 
   readonly canSeeAlerts = computed(() => {
     const role = this.auth.role();
@@ -136,6 +142,53 @@ export class ContextPanelComponent implements OnInit {
 
   nombreSesion(sesion: Sesion): string {
     return sesion.nombre || `${sesion.grado ?? ''} ${sesion.letra ?? ''}`.trim() || 'Sección';
+  }
+
+  // ── Navegación desde el panel lateral (según el rol) ──────────────────
+  abrirSesion(sesion: Sesion): void {
+    const role = this.auth.role();
+    if (role === 'psicologo') {
+      this.ir('/app/psicologo/ps-expediente', { seccion: sesion.id });
+    } else if (role === 'director') {
+      this.ir('/app/director/dir-estudiantes');
+    } else if (role === 'docente') {
+      this.ir('/app/docente/doc-salones');
+    }
+  }
+
+  abrirCita(cita: CitaHoy): void {
+    this.ir('/app/psicologo/ps-seguimiento', { estudiante: cita.estudiante_id });
+  }
+
+  abrirAlerta(alerta: Alerta): void {
+    // Estas alertas nacen de incidencias (protocolo): su id es el de la incidencia.
+    if (this.auth.role() === 'psicologo') {
+      this.ir('/app/psicologo/ps-incidencias', { ambito: 'todas', incidencia: alerta.id });
+    } else {
+      this.ir('/app/casos');
+    }
+  }
+
+  abrirComunicado(notificacion: Notificacion): void {
+    if (notificacion.id && !notificacion.leida) {
+      notificacion.leida = true;
+      this.notificaciones.update((lista) => [...lista]);
+      this.api.put(`/postgres/notificaciones/${notificacion.id}/leida`, {}).catch(() => null);
+    }
+    this.ir('/app/notificaciones');
+  }
+
+  readonly sesionesClicables = computed(() => {
+    const role = this.auth.role();
+    return role === 'psicologo' || role === 'director' || role === 'docente';
+  });
+
+  private ir(ruta: string, queryParams: Record<string, string | number | null | undefined> = {}): void {
+    const limpios: Record<string, string | number> = {};
+    for (const [clave, valor] of Object.entries(queryParams)) {
+      if (valor !== null && valor !== undefined && valor !== '') limpios[clave] = valor;
+    }
+    void this.router.navigate([ruta], { queryParams: limpios });
   }
 
   nombreCita(cita: CitaHoy): string {

@@ -1,5 +1,6 @@
 import { ChangeDetectionStrategy, Component, OnInit, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { ApiService } from '../../core/api.service';
 import { AuthService } from '../../core/auth.service';
 
@@ -59,6 +60,7 @@ interface Indicadores {
 
 interface Alerta {
   id: number;
+  estudiante_id?: number;
   nombres?: string;
   apellidos?: string;
   seccion?: string;
@@ -139,13 +141,15 @@ type PanelTab = 'resumen' | 'alertas' | 'rendimiento' | 'cuestionarios' | 'coleg
 
 @Component({
   selector: 'app-panel-institucional',
-  imports: [FormsModule],
+  imports: [FormsModule, RouterLink],
   templateUrl: './panel-institucional.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class PanelInstitucionalComponent implements OnInit {
   private readonly api = inject(ApiService);
   private readonly auth = inject(AuthService);
+  private readonly route = inject(ActivatedRoute);
+  private readonly router = inject(Router);
 
   readonly role = computed(() => this.auth.role());
   readonly esDirector = computed(() => this.role() === 'director');
@@ -209,8 +213,35 @@ export class PanelInstitucionalComponent implements OnInit {
     telefono_emergencia: '',
   };
 
+  private readonly tabsValidas: PanelTab[] = [
+    'resumen', 'alertas', 'rendimiento', 'cuestionarios', 'colegios', 'usuarios', 'configuracion',
+  ];
+
   ngOnInit(): void {
+    const tab = this.route.snapshot.queryParamMap.get('tab') as PanelTab | null;
+    if (tab && this.tabsValidas.includes(tab)) this.activeTab.set(tab);
     void this.inicializar();
+  }
+
+  // Psicología abre la incidencia / el expediente; Dirección va a Casos.
+  readonly filasClicables = computed(() => this.role() === 'psicologo' || this.role() === 'director');
+
+  abrirAlerta(alerta: Alerta): void {
+    if (this.role() === 'psicologo') {
+      void this.router.navigate(['/app/psicologo/ps-incidencias'], {
+        queryParams: { ambito: 'todas', incidencia: alerta.id },
+      });
+    } else {
+      void this.router.navigate(['/app/casos']);
+    }
+  }
+
+  abrirRendimiento(item: RendimientoAlerta): void {
+    if (this.role() === 'psicologo') {
+      void this.router.navigate(['/app/psicologo/ps-expediente'], { queryParams: { estudiante: item.id } });
+    } else {
+      void this.router.navigate(['/app/director/dir-estudiantes']);
+    }
   }
 
   async inicializar(): Promise<void> {
@@ -246,6 +277,12 @@ export class PanelInstitucionalComponent implements OnInit {
 
   cambiarTab(tab: PanelTab): void {
     this.activeTab.set(tab);
+    void this.router.navigate([], {
+      relativeTo: this.route,
+      queryParams: { tab: tab === 'resumen' ? null : tab },
+      queryParamsHandling: 'merge',
+      replaceUrl: true,
+    });
   }
 
   verMasAlertas(): void {

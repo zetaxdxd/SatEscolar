@@ -8,6 +8,7 @@ import {
   signal,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { combineLatest } from 'rxjs';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { ApiService } from '../../core/api.service';
@@ -424,6 +425,7 @@ export class PsicologoComponent implements OnInit {
   readonly cargandoNotificaciones = signal(false);
   readonly alertas = signal<Alerta[]>([]);
   readonly alertasHistorial = signal<Alerta[]>([]);
+  readonly alertaResaltada = signal<number | null>(null);
   readonly mostrarHistorial = signal(false);
   readonly secciones = signal<Seccion[]>([]);
   readonly estudiantes = signal<Estudiante[]>([]);
@@ -605,15 +607,88 @@ export class PsicologoComponent implements OnInit {
   readonly dias = DIAS;
 
   ngOnInit(): void {
-    this.route.paramMap
+    let seccionCargada: string | null = null;
+    combineLatest([this.route.paramMap, this.route.queryParamMap])
       .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe((params) => {
+      .subscribe(([params]) => {
         const section = params.get('section') || 'ps-inicio';
+        if (section === seccionCargada) {
+          // Misma pantalla, otro enlace directo (p. ej. desde el panel lateral).
+          void this.aplicarEnlaceDirecto(section);
+          return;
+        }
+        seccionCargada = section;
         this.section.set(section);
         this.error.set('');
         this.notice.set('');
-        void this.cargarSeccion(section);
+        void this.cargarSeccion(section).then(() => this.aplicarEnlaceDirecto(section));
       });
+  }
+
+  // ── Enlaces directos (?alerta=, ?estudiante=, ?seccion=) ───────────────
+  private async aplicarEnlaceDirecto(section: string): Promise<void> {
+    const params = this.route.snapshot.queryParamMap;
+    const numero = (clave: string) => Number(params.get(clave)) || null;
+    switch (section) {
+      case 'ps-alertas': {
+        const id = numero('alerta');
+        this.alertaResaltada.set(id);
+        if (id) this.desplazarA(`alerta-${id}`);
+        break;
+      }
+      case 'ps-expediente': {
+        const estudianteId = numero('estudiante');
+        const seccionId = numero('seccion');
+        if (estudianteId) {
+          const estudiante =
+            this.estudiantes().find((item) => Number(item.id) === estudianteId) ?? null;
+          if (estudiante) {
+            this.seleccionarExpediente(estudiante);
+            await this.cargarExpediente();
+          }
+        } else if (seccionId) {
+          const seccion = this.secciones().find((item) => Number(item.id) === seccionId);
+          if (seccion) {
+            this.expGrado.set(seccion.grado ?? null);
+            this.expSeccionId.set(seccion.id);
+            this.expEstudiante.set(null);
+            this.expHistorial.set(null);
+            this.expBusqueda.set('');
+          }
+        }
+        break;
+      }
+      case 'ps-seguimiento': {
+        const estudianteId = numero('estudiante');
+        if (estudianteId) {
+          const estudiante =
+            this.estudiantes().find((item) => Number(item.id) === estudianteId) ??
+            ({ id: estudianteId } as Estudiante);
+          await this.abrirSeguimiento(estudiante);
+        }
+        break;
+      }
+      case 'ps-incidencias':
+        if (this.incidenciasAbiertasCon !== this.route.snapshot.queryParamMap.keys
+          .map((k) => `${k}=${this.route.snapshot.queryParamMap.get(k)}`).join('&')) {
+          await this.abrirIncidencias();
+        }
+        break;
+    }
+  }
+
+  private desplazarA(id: string): void {
+    setTimeout(() => {
+      document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }, 80);
+  }
+
+  irA(seccion: string, queryParams: Record<string, string | number | null | undefined> = {}): void {
+    const limpios: Record<string, string | number> = {};
+    for (const [clave, valor] of Object.entries(queryParams)) {
+      if (valor !== null && valor !== undefined && valor !== '') limpios[clave] = valor;
+    }
+    void this.router.navigate(['/app/psicologo', seccion], { queryParams: limpios });
   }
 
   tituloSeccion(): string {
@@ -1373,8 +1448,11 @@ export class PsicologoComponent implements OnInit {
     });
   }
 
+  private incidenciasAbiertasCon: string | null = null;
+
   private async abrirIncidencias(): Promise<void> {
     const params = this.route.snapshot.queryParamMap;
+    this.incidenciasAbiertasCon = params.keys.map((k) => `${k}=${params.get(k)}`).join('&');
     const ambito = params.get('ambito');
     const vista: 'mias' | 'todas' | 'anonimos' =
       ambito === 'todas' || ambito === 'anonimos' ? ambito : 'mias';
@@ -1459,7 +1537,8 @@ export class PsicologoComponent implements OnInit {
           break;
         case 'ps-incidencias':
           await this.abrirIncidencias();
-          break;
+          this.loading.set(false);
+          return;
         default:
           await this.cargarDashboard();
       }

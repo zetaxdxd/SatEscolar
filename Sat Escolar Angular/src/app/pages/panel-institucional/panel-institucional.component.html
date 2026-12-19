@@ -57,26 +57,26 @@
     @switch (activeTab()) {
       @case ('resumen') {
         <div class="sat-panel-kpis">
-          <article class="sat-panel-kpi sat-panel-kpi--blue">
+          <a class="sat-panel-kpi sat-panel-kpi--blue sat-panel-kpi--link" routerLink="/app/casos" title="Ver casos">
             <span>Casos abiertos</span>
             <strong>{{ casos().abiertos || 0 }}</strong>
             <small>{{ casos().nuevos || 0 }} nuevos · {{ casos().vencidos || 0 }} vencidos</small>
-          </article>
-          <article class="sat-panel-kpi sat-panel-kpi--amber">
+          </a>
+          <button type="button" class="sat-panel-kpi sat-panel-kpi--amber sat-panel-kpi--link" (click)="cambiarTab('alertas')" title="Ver alertas">
             <span>Alertas pendientes</span>
             <strong>{{ dashboard()?.incidencias?.pendientes || 0 }}</strong>
             <small>{{ indicadores()?.alertas_30d || 0 }} en los últimos 30 días</small>
-          </article>
+          </button>
           <article class="sat-panel-kpi sat-panel-kpi--green">
             <span>Casos por 100 estudiantes</span>
             <strong>{{ indicadores()?.tasa_casos_100 || 0 }}</strong>
             <small>{{ casos().en_atencion || 0 }} en atención</small>
           </article>
-          <article class="sat-panel-kpi sat-panel-kpi--red">
+          <a class="sat-panel-kpi sat-panel-kpi--red sat-panel-kpi--link" routerLink="/app/casos" title="Ver casos y derivaciones">
             <span>Derivaciones externas</span>
             <strong>{{ dashboard()?.derivaciones?.externas || 0 }}</strong>
             <small>{{ dashboard()?.derivaciones?.pendientes || 0 }} pendientes</small>
-          </article>
+          </a>
         </div>
 
         <div class="sat-panel-mini-kpis">
@@ -141,7 +141,12 @@
                 </thead>
                 <tbody>
                   @for (alerta of alertasMostradas(); track alerta.id) {
-                    <tr>
+                    <tr
+                      [class.sat-panel-row-link]="filasClicables()"
+                      [attr.tabindex]="filasClicables() ? 0 : null"
+                      (click)="filasClicables() && abrirAlerta(alerta)"
+                      (keydown.enter)="filasClicables() && abrirAlerta(alerta)"
+                    >
                       <td>{{ nombreAlerta(alerta) }}</td>
                       <td>{{ alerta.seccion || '—' }}</td>
                       <td>{{ alerta.categoria_protocolo || 'Sin categoría' }}</td>
@@ -186,7 +191,12 @@
                 </thead>
                 <tbody>
                   @for (item of rendimiento(); track item.id) {
-                    <tr>
+                    <tr
+                      [class.sat-panel-row-link]="filasClicables()"
+                      [attr.tabindex]="filasClicables() ? 0 : null"
+                      (click)="filasClicables() && abrirRendimiento(item)"
+                      (keydown.enter)="filasClicables() && abrirRendimiento(item)"
+                    >
                       <td>{{ item.apellidos || '' }}, {{ item.nombres || '' }}</td>
                       <td>{{ item.seccion || '—' }}</td>
                       <td>{{ item.promedio ?? '—' }}</td>

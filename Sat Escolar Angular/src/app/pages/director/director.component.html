@@ -20,26 +20,32 @@
     @switch (section()) {
       @case ('dir-inicio') {
         <div class="sat-panel-kpis">
-          <article class="sat-panel-kpi">
+          <a class="sat-panel-kpi sat-panel-kpi--link" routerLink="/app/director/dir-docentes" title="Ver docentes">
             <span>Docentes</span>
             <strong>{{ stats().docentes }}</strong>
             <small>Personal registrado</small>
-          </article>
-          <article class="sat-panel-kpi sat-panel-kpi--green">
+          </a>
+          <a class="sat-panel-kpi sat-panel-kpi--green sat-panel-kpi--link" routerLink="/app/director/dir-estudiantes" title="Ver estudiantes">
             <span>Estudiantes</span>
             <strong>{{ stats().estudiantes }}</strong>
             <small>Matrícula activa e inactiva</small>
-          </article>
-          <article class="sat-panel-kpi sat-panel-kpi--amber">
+          </a>
+          <a class="sat-panel-kpi sat-panel-kpi--amber sat-panel-kpi--link" routerLink="/app/director/dir-docentes" title="Ver secciones y días de tutoría">
             <span>Secciones</span>
             <strong>{{ stats().secciones }}</strong>
             <small>Salones registrados</small>
-          </article>
-          <article class="sat-panel-kpi sat-panel-kpi--red">
+          </a>
+          <a class="sat-panel-kpi sat-panel-kpi--red sat-panel-kpi--link" routerLink="/app/panel" [queryParams]="{ tab: 'alertas' }" title="Ver alertas">
             <span>Alertas pendientes</span>
             <strong>{{ stats().alertas }}</strong>
             <small>Requieren revisión</small>
-          </article>
+          </a>
+        </div>
+        <div class="sat-dir-shortcuts">
+          <a routerLink="/app/casos" class="sat-panel-btn sat-panel-btn--ghost">Casos y derivaciones</a>
+          <a routerLink="/app/director/incidencia" class="sat-panel-btn sat-panel-btn--ghost">Registrar incidencia</a>
+          <a routerLink="/app/notificaciones" class="sat-panel-btn sat-panel-btn--ghost">Notificaciones</a>
+          <a routerLink="/app/director/dir-auditoria" class="sat-panel-btn sat-panel-btn--ghost">Auditoría</a>
         </div>
         <article class="sat-panel-card">
           <h2>Bienvenida</h2>

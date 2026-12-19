@@ -8,10 +8,10 @@
       <p class="sat-side-subtitle">Citas de seguimiento</p>
       <div class="sat-side-list">
         @for (cita of citas(); track cita.id ?? $index) {
-          <div class="sat-side-session">
+          <button type="button" class="sat-side-session sat-side-link" (click)="abrirCita(cita)" title="Abrir seguimiento">
             <strong>{{ nombreCita(cita) }}</strong>
             <span>{{ cita.grado }} {{ cita.letra }} · {{ cita.tipo_intervencion || 'Seguimiento' }}</span>
-          </div>
+          </button>
         }
       </div>
       <p class="sat-side-subtitle">Tutorías</p>
@@ -28,10 +28,17 @@
       }
       <div class="sat-side-list">
         @for (sesion of sesionesVisibles(); track $index) {
-          <div class="sat-side-session">
-            <strong>{{ nombreSesion(sesion) }}</strong>
-            <span>Tutor: {{ tutorSesion(sesion) }} · {{ sesion.total_estudiantes || 0 }} estudiante(s)</span>
-          </div>
+          @if (sesionesClicables()) {
+            <button type="button" class="sat-side-session sat-side-link" (click)="abrirSesion(sesion)" title="Ver estudiantes de la sección">
+              <strong>{{ nombreSesion(sesion) }}</strong>
+              <span>Tutor: {{ tutorSesion(sesion) }} · {{ sesion.total_estudiantes || 0 }} estudiante(s)</span>
+            </button>
+          } @else {
+            <div class="sat-side-session">
+              <strong>{{ nombreSesion(sesion) }}</strong>
+              <span>Tutor: {{ tutorSesion(sesion) }} · {{ sesion.total_estudiantes || 0 }} estudiante(s)</span>
+            </div>
+          }
         }
       </div>
       @if (totalSesiones() > 5) {
@@ -54,13 +61,20 @@
     } @else {
       <div class="sat-side-list">
         @for (alerta of alertasVisibles(); track $index) {
-          <div class="sat-side-item" [class.alto]="esAlto(alerta)" [class.medio]="!esAlto(alerta)">
+          <button
+            type="button"
+            class="sat-side-item sat-side-link"
+            [class.alto]="esAlto(alerta)"
+            [class.medio]="!esAlto(alerta)"
+            (click)="abrirAlerta(alerta)"
+            title="Ver incidencia"
+          >
             <div class="sat-side-item-icon">!</div>
             <div class="sat-side-item-text">
               <strong>{{ nombreAlerta(alerta) }}</strong>
               <span>{{ motivoAlerta(alerta) }}</span>
             </div>
-          </div>
+          </button>
         }
       </div>
       @if (alertas().length > 5) {
@@ -82,13 +96,19 @@
     } @else {
       <div class="sat-side-list">
         @for (notificacion of notificacionesVisibles(); track $index) {
-          <div class="sat-side-item comunicado" [class.nuevo]="!notificacion.leida">
+          <button
+            type="button"
+            class="sat-side-item comunicado sat-side-link"
+            [class.nuevo]="!notificacion.leida"
+            (click)="abrirComunicado(notificacion)"
+            title="Abrir notificaciones"
+          >
             <div class="sat-side-item-icon">{{ notificacion.leida ? '✉' : '●' }}</div>
             <div class="sat-side-item-text">
               <strong>{{ notificacion.titulo || 'Notificación' }}</strong>
               <span>{{ notificacion.mensaje || '' }}</span>
             </div>
-          </div>
+          </button>
         }
       </div>
       @if (notificaciones().length > 5) {

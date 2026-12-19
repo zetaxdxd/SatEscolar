@@ -20,26 +20,26 @@
     @switch (section()) {
       @case ('ps-inicio') {
         <div class="sat-panel-kpis">
-          <article class="sat-panel-kpi">
+          <a class="sat-panel-kpi sat-panel-kpi--link" routerLink="/app/psicologo/ps-expediente" title="Ver expedientes">
             <span>Estudiantes</span>
             <strong>{{ dashboard()?.totalEstudiantes ?? 0 }}</strong>
             <small>En secciones asignadas</small>
-          </article>
-          <article class="sat-panel-kpi sat-panel-kpi--green">
+          </a>
+          <a class="sat-panel-kpi sat-panel-kpi--green sat-panel-kpi--link" routerLink="/app/psicologo/ps-formularios" title="Ver formularios">
             <span>Formularios</span>
             <strong>{{ dashboard()?.totalFormularios ?? 0 }}</strong>
             <small>Activos para tus secciones</small>
-          </article>
-          <article class="sat-panel-kpi sat-panel-kpi--amber">
+          </a>
+          <a class="sat-panel-kpi sat-panel-kpi--amber sat-panel-kpi--link" routerLink="/app/psicologo/ps-expediente" title="Ver secciones">
             <span>Secciones</span>
             <strong>{{ dashboard()?.totalSecciones ?? 0 }}</strong>
             <small>Con tutor asignado</small>
-          </article>
-          <article class="sat-panel-kpi sat-panel-kpi--red">
+          </a>
+          <a class="sat-panel-kpi sat-panel-kpi--red sat-panel-kpi--link" routerLink="/app/psicologo/ps-alertas" title="Ver alertas">
             <span>Alertas pendientes</span>
             <strong>{{ dashboard()?.totalAlertas ?? alertas().length }}</strong>
             <small>Requieren atención</small>
-          </article>
+          </a>
         </div>
 
         <div class="sat-panel-two-col">
@@ -96,12 +96,16 @@
                 <h2>Alertas recientes</h2>
                 <p>Pendientes del motor de riesgo.</p>
               </div>
-              <span class="sat-panel-chip sat-panel-chip--red">{{ alertas().length }}</span>
+              <a class="sat-panel-chip sat-panel-chip--red" routerLink="/app/psicologo/ps-alertas" title="Ver todas las alertas">{{ alertas().length }}</a>
             </div>
             @if (alertas().length) {
               <div class="sat-ps-list">
                 @for (alerta of alertas().slice(0, 6); track alerta.id) {
-                  <div class="sat-ps-list-item">
+                  <button
+                    type="button"
+                    class="sat-ps-list-item sat-ps-list-button"
+                    (click)="irA('ps-alertas', { alerta: alerta.id })"
+                  >
                     <div>
                       <strong>{{ alerta.nombres }} {{ alerta.apellidos }}</strong>
                       <span>{{ motivoAlerta(alerta) }}</span>
@@ -109,9 +113,12 @@
                     <span [class]="'sat-ps-badge ' + nivelClase(alerta.nivel)">
                       {{ alerta.nivel || 'Medio' }}
                     </span>
-                  </div>
+                  </button>
                 }
               </div>
+              @if (alertas().length > 6) {
+                <a class="sat-ps-more-link" routerLink="/app/psicologo/ps-alertas">Ver las {{ alertas().length }} alertas →</a>
+              }
             } @else {
               <p class="sat-panel-empty">Sin alertas pendientes.</p>
             }
@@ -455,7 +462,11 @@
           @if (alertas().length) {
             <div class="sat-ps-list">
               @for (alerta of alertas(); track alerta.id) {
-                <div class="sat-ps-list-item">
+                <div
+                  class="sat-ps-list-item"
+                  [id]="'alerta-' + alerta.id"
+                  [class.sat-ps-list-item--active]="alertaResaltada() === +alerta.id"
+                >
                   <div>
                     <strong>{{ alerta.nombres }} {{ alerta.apellidos }}</strong>
                     <span>{{ motivoAlerta(alerta) }} · {{ fecha(alerta.creada_en, true) }}</span>
@@ -465,6 +476,22 @@
                     <span [class]="'sat-ps-badge ' + nivelClase(alerta.nivel)">
                       {{ alerta.nivel || 'Medio' }}
                     </span>
+                    @if (alerta.estudiante_id) {
+                      <button
+                        type="button"
+                        class="sat-panel-btn sat-panel-btn--small sat-panel-btn--ghost"
+                        (click)="irA('ps-expediente', { estudiante: alerta.estudiante_id })"
+                      >
+                        Expediente
+                      </button>
+                      <button
+                        type="button"
+                        class="sat-panel-btn sat-panel-btn--small sat-panel-btn--ghost"
+                        (click)="irA('ps-seguimiento', { estudiante: alerta.estudiante_id })"
+                      >
+                        Seguimiento
+                      </button>
+                    }
                     <button
                       type="button"
                       class="sat-panel-btn sat-panel-btn--small"
@@ -1023,6 +1050,15 @@
                   </div>
                   <div class="sat-panel-inline-actions">
                     <span class="sat-ps-badge medio">{{ derivacion.estado }}</span>
+                    @if (derivacion.estudiante_id) {
+                      <button
+                        type="button"
+                        class="sat-panel-btn sat-panel-btn--small sat-panel-btn--ghost"
+                        (click)="irA('ps-expediente', { estudiante: derivacion.estudiante_id })"
+                      >
+                        Expediente
+                      </button>
+                    }
                     <button
                       type="button"
                       class="sat-panel-btn sat-panel-btn--small"
@@ -1063,7 +1099,7 @@
             @if (historial.perfil; as perfil) {
               <div class="sat-ps-info-grid">
                 <div><span>DNI</span><b>{{ perfil.dni || '—' }}</b></div>
-                <div><span>Nacimiento</span><b>{{ perfil.fecha_nacimiento || '—' }}</b></div>
+                <div><span>Nacimiento</span><b>{{ fecha(perfil.fecha_nacimiento) }}</b></div>
                 <div><span>Teléfono</span><b>{{ perfil.telefono || '—' }}</b></div>
                 <div><span>Vive con</span><b>{{ perfil.con_quien_vive || '—' }}</b></div>
                 <div><span>Apoderado</span><b>{{ perfil.apoderado_nombre || '—' }}</b></div>
@@ -1522,9 +1558,12 @@
                     Marcar como atendida
                   </button>
                 }
-                <a class="sat-panel-btn sat-panel-btn--ghost" routerLink="/app/psicologo/ps-seguimiento">
+                <button type="button" class="sat-panel-btn sat-panel-btn--ghost" (click)="irA('ps-expediente', { estudiante: item.estudiante_id })">
+                  Ver expediente
+                </button>
+                <button type="button" class="sat-panel-btn sat-panel-btn--ghost" (click)="irA('ps-seguimiento', { estudiante: item.estudiante_id })">
                   Registrar seguimiento
-                </a>
+                </button>
               </div>
             </article>
           }
