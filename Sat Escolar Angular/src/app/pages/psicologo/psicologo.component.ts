@@ -426,6 +426,16 @@ export class PsicologoComponent implements OnInit {
   readonly alertas = signal<Alerta[]>([]);
   readonly alertasHistorial = signal<Alerta[]>([]);
   readonly alertaResaltada = signal<number | null>(null);
+  // Inicio: mismas listas recortadas que el panel derecho, con Ver más / Ver menos.
+  readonly limiteInicio = 5;
+  readonly verTodasNotificaciones = signal(false);
+  readonly verTodasAlertas = signal(false);
+  readonly notificacionesInicio = computed(() =>
+    this.verTodasNotificaciones() ? this.notificaciones() : this.notificaciones().slice(0, this.limiteInicio),
+  );
+  readonly alertasInicio = computed(() =>
+    this.verTodasAlertas() ? this.alertas() : this.alertas().slice(0, this.limiteInicio),
+  );
   readonly mostrarHistorial = signal(false);
   readonly secciones = signal<Seccion[]>([]);
   readonly estudiantes = signal<Estudiante[]>([]);
@@ -1565,7 +1575,7 @@ export class PsicologoComponent implements OnInit {
     try {
       const respuesta = await this.api.get<
         { items?: NovedadPanel[]; no_leidas?: number; nuevas?: number } | NovedadPanel[]
-      >('/postgres/novedades?limite=20');
+      >('/postgres/novedades?limite=30');
       const items = Array.isArray(respuesta) ? respuesta : respuesta.items;
       const lista = Array.isArray(items) ? items : [];
       this.notificaciones.set(lista);

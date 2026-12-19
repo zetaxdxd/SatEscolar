@@ -66,7 +66,7 @@
               <p class="sat-panel-empty">No tienes notificaciones por ahora.</p>
             } @else {
               <div class="sat-ps-list">
-                @for (notificacion of notificaciones().slice(0, 8); track notificacion.clave) {
+                @for (notificacion of notificacionesInicio(); track notificacion.clave) {
                   <button
                     type="button"
                     class="sat-ps-list-item sat-ps-list-button sat-ps-notif-item"
@@ -87,6 +87,12 @@
                   </button>
                 }
               </div>
+              @if (notificaciones().length > limiteInicio) {
+                <button type="button" class="sat-side-more" (click)="verTodasNotificaciones.set(!verTodasNotificaciones())" [attr.aria-expanded]="verTodasNotificaciones()">
+                  <span>{{ verTodasNotificaciones() ? 'Ver menos' : 'Ver más' }}</span>
+                  <svg [class.up]="verTodasNotificaciones()" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
+                </button>
+              }
             }
           </article>
 
@@ -100,7 +106,7 @@
             </div>
             @if (alertas().length) {
               <div class="sat-ps-list">
-                @for (alerta of alertas().slice(0, 6); track alerta.id) {
+                @for (alerta of alertasInicio(); track alerta.id) {
                   <button
                     type="button"
                     class="sat-ps-list-item sat-ps-list-button"
@@ -116,8 +122,11 @@
                   </button>
                 }
               </div>
-              @if (alertas().length > 6) {
-                <a class="sat-ps-more-link" routerLink="/app/psicologo/ps-alertas">Ver las {{ alertas().length }} alertas →</a>
+              @if (alertas().length > limiteInicio) {
+                <button type="button" class="sat-side-more" (click)="verTodasAlertas.set(!verTodasAlertas())" [attr.aria-expanded]="verTodasAlertas()">
+                  <span>{{ verTodasAlertas() ? 'Ver menos' : 'Ver más' }}</span>
+                  <svg [class.up]="verTodasAlertas()" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
+                </button>
               }
             } @else {
               <p class="sat-panel-empty">Sin alertas pendientes.</p>
